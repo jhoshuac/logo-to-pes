@@ -71,6 +71,10 @@ test('quick converter builds three variants from local bitmap',async({page})=>{
  await page.goto('/v2/quick/');const data=await page.evaluate(()=>{const cv=document.createElement('canvas');cv.width=cv.height=96;const ctx=cv.getContext('2d');ctx.fillStyle='#203e75';ctx.fillRect(16,16,64,64);return cv.toDataURL('image/png').split(',')[1];});
  await page.locator('#artwork').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});await page.locator('#compare').click();
  await expect(page.locator('#results .card')).toHaveCount(3,{timeout:30000});
- const button=page.locator('#results .card button.primary').first();await expect(button).toBeEnabled();
- const dl=page.waitForEvent('download');await button.click();expect((await dl).suggestedFilename()).toBe('economy.pes');
+ const buttons=page.locator('#results .card button.primary');
+ for(let i=0;i<3;i++)await expect(buttons.nth(i)).toBeEnabled();
+ const dl=page.waitForEvent('download');await buttons.first().click();const economy=await dl;expect(economy.suggestedFilename()).toBe('economy.pes');
+ await expect(buttons.nth(1)).toBeEnabled();
+ const dl2=page.waitForEvent('download');await buttons.nth(1).click();expect((await dl2).suggestedFilename()).toBe('balanced.pes');
+ for(let i=0;i<3;i++)await expect(buttons.nth(i)).toBeEnabled();
 });
