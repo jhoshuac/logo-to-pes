@@ -42,3 +42,6 @@ const applique=E.appliqueRect(30,20,0x345678,2.5);ok(applique.threads.length===3
 const long=E.pathObject([[[0,0],[0,140]]],0x123456);long.offset=[50,16];const split=E.splitStitchedDesign(long,50,86,36);ok(split&&split.parts.length===3&&split.parts.every(p=>E.inspectDesign(p.res,100,100).ok),'three-position splitting');
 const decorated=E.digitize({...params,pattern:'diamond'});ok(decorated.stitches>0&&E.inspectDesign(decorated,100,100).ok,'decorative fill');
 console.log('Native lettering, applique, splitting and fill checks passed');
+
+const outside=E.pathObject([[[0,0],[0,10]]],0x123456);outside.offset=[100,0];ok(E.splitStitchedDesign(outside,0,80,36)===null,'outside field rejected');
+const mapTest=E.digitize({...params,coverage:true});ok(mapTest.coverage.map.length===mapTest.coverage.w*mapTest.coverage.h,'heat map dimensions');

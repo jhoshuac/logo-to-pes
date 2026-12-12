@@ -2059,7 +2059,13 @@ function digitize(p, progress) {
   const res = finish(b, threads, summary);
   res.colorsUsed = used;
   res.basting = basted;
-  if (p.coverage && !p.split && !p.marks) res.coverage=coverageEstimate(res,labels,W,H,mmpx,stitched);
+  if (p.coverage && !p.split && !p.marks) {
+ res.coverage=coverageEstimate(res,labels,W,H,mmpx,stitched);
+ if(p.rgba && p.colors.every(c=>Array.isArray(c.rgb))) {
+ const reference=new Int16Array(N).fill(-1);
+ for(let k=0;k<N;k++){if(p.rgba[k*4+3]<128)continue;let best=-1,bd=Infinity;for(let j=0;j<p.colors.length;j++){const c=p.colors[j].rgb,ds=(p.rgba[k*4]-c[0])**2+(p.rgba[k*4+1]-c[1])**2+(p.rgba[k*4+2]-c[2])**2;if(ds<bd){bd=ds;best=j;}}reference[k]=best;}
+ applyRemovals(reference,W,H,{removeEdge:!!p.removeEdge,seeds:p.removeSeeds||[]});res.originalCoverage=coverageEstimate(res,reference,W,H,mmpx,stitched);
+ }} 
   return res;
 }
 /* A design taller than the 4x4 field, split for a multi-position hoop (Brother SA434:
@@ -2248,10 +2254,10 @@ function exportThreadNames(threads) { return pecThreadIndices(threads).map(i => 
 function inspectDesign(result, width, height) {
   const errors = new Set(), warnings = new Set();
   let stitches = 0, threadMM = 0, short = 0, jumps = 0;
-  const parts = result && result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  const parts = result && result.parts && result.parts.length ? result.parts.map(p => p.res || p) : [result];
   for (const part of parts) {
     if (!part || part.error || !part.cmds || !part.cmds.some(c => c[2] === STITCH)) { errors.add('empty'); continue; }
-    const maxW = parts.length > 1 ? 100 : width, maxH = parts.length > 1 ? 100 : height;
+    const split=!!(result.parts&&result.parts.length); const maxW = split ? 100 : width, maxH = split ? 100 : height;
     const ext = bounds(part.cmds);
     if (ext[2] - ext[0] > maxW * 10 + 1e-6 || ext[3] - ext[1] > maxH * 10 + 1e-6) errors.add('size');
     if (part.cmds[part.cmds.length-1][2] !== END) errors.add('commands');
@@ -2272,7 +2278,7 @@ function inspectDesign(result, width, height) {
     if (!colorStitches || sections > 65535 || !part.threads || part.threads.length > 255 || part.threads.length !== changes + 1 || part.threads.some(t=>!Number.isInteger(t)||t<0||t>0xffffff)) errors.add('format');
   }
   if (short > 20 && short > stitches * 0.02) warnings.add('short');
-  if (parts.length > 1) warnings.add('multi');
+  if (result && result.parts && result.parts.length) warnings.add('multi');
   return { ok: errors.size === 0, errors: [...errors], warnings: [...warnings], stitches, jumps, threadMM, short };
 }
 

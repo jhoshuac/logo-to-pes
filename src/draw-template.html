@@ -251,7 +251,7 @@ details summary { cursor: pointer; font-weight: 700; }
         <input type="range" id="simPos" min="0" max="0" value="0" step="1" aria-label="Sewing progress" disabled>
         <select id="simSpeed" aria-label="Speed" disabled></select>
         <button class="btn" type="button" id="simAll" disabled data-t="simAll">Show finished</button>
-        <label class="check typesbox"><input type="checkbox" id="simTypes"> <span data-t="showTypes">Show stitch types</span></label>
+        <label class="check typesbox"><input type="checkbox" id="threadRelief"><span id="threadReliefLabel">Thread relief preview</span></label><label class="check typesbox"><input type="checkbox" id="simTypes"> <span data-t="showTypes">Show stitch types</span></label>
         <p class="siminfo" id="simInfo"></p>
         <div class="typekey" id="typeKey" hidden></div>
       </div>
@@ -2150,7 +2150,7 @@ function drawStitches() {
       if (runs.length) { vis.push([b, runs]); for (const q of runs) count += q.n; }
     }
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (m < 16 || count > 9000) {
+    if ((!$('threadRelief').checked && m < 16) || count > 9000) {
       for (const [b, runs] of vis) {
         const col = M.colors[b.ci];
         ctx.strokeStyle = col.dark; ctx.lineWidth = 0.46; for (const q of runs) ctx.stroke(runPath(q, upto(q)));
@@ -2232,6 +2232,7 @@ var sim = SewSim.create({   // var: drawStitches can run before this line on fir
   name: b => st.result && st.result.basting && b === 0 ? t('simBasting') : Emb.brotherName(st.result ? st.result.threads[b] : 0),
   render: () => { if (st.view === 'stitch') drawStitches(); }
 });
+$('threadRelief').onchange=drawStitches;
 $('simTypes').onchange = e => { st.types = e.target.checked; renderTypeKey(); drawStitches(); };
 
 /* ---------------- download */
@@ -2284,7 +2285,7 @@ function showQuality(result, hw, hh, multi) {
   q.warnings.forEach(k => add('⚠ ' + qt(k)));
   if (result.coverage && result.coverage.total) { const c=result.coverage; const miss=(100*(c.miss+c.wrong)/c.total).toFixed(1); add((lang==='es'?'Cobertura aproximada: área sin puntada del color previsto ':'Approximate coverage: area without expected stitch color ')+miss+'%'); }
   add(qt('thread') + ': ' + (q.threadMM / 1000).toFixed(2) + ' m');
-  const parts = result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  const parts = result.parts && result.parts.length ? result.parts.map(p => p.res || p) : [result];
   parts.forEach((p, n) => {
     if (p.threads && p.threads.length) add(qt('colors') + (parts.length > 1 ? ' ' + (n+1) : '') + ': ' + Emb.exportThreadNames(p.threads).join(' → '));
   });
@@ -2292,6 +2293,7 @@ function showQuality(result, hw, hh, multi) {
   return q.ok;
 }
 function applyLang() {
+  $('threadReliefLabel').textContent=lang==='es'?'Vista de relieve del hilo':'Thread relief preview';
   studioLang();
   $('machineLabel').textContent=lang==='es'?'Máquina de bordado':'Embroidery machine'; $('otherMachine').textContent=lang==='es'?'Otra máquina':'Other machine'; $('printTemplate').textContent=lang==='es'?'Imprimir plantilla a tamaño real':'Print actual-size template';
   $('beanLabel').textContent = qt('bean');
