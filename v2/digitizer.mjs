@@ -1,5 +1,6 @@
 import {validateProject,LIMITS,transformPoint} from './model.mjs';
 import {polygonRaster,maskRaster} from './geometry.mjs';
+import {nativeText} from './lettering.mjs';
 import {satinRails,stitchBlocks,appliqueContours,flattenBezier,traceMask,optimizeParts} from './professional.mjs';
 // Existing engine stays intact behind an independently testable adapter.
 export function digitizeObject(o,E,fabric='cotton'){
@@ -10,6 +11,7 @@ export function digitizeObject(o,E,fabric='cotton'){
  if(o.kind==='appliqueShape'){const paths=g.paths.map(p=>p.map(q=>q.map(v=>v*t.scale))),b=appliqueContours(paths,g.border,s.spacing,o.color,E);return {...direct(b),cmds:b.cmds.map(c=>[...transformPoint(c,{...t,scale:1}),c[2],c[3]])};}
  if(o.kind==='mask'&&s.pattern==='contour'){const a=maskRaster(g,1),paths=traceMask(a.labels.map(v=>v===0?1:0),g.w,g.h,g.mmPerPixel);return digitizeObject({...o,kind:'shape',geometry:{paths}},E,fabric);}
  if(o.kind==='stitches')return {kind:'layer',name:o.name,id:o.id,threads:g.threads.slice(),cmds:g.cmds.map(c=>[...transformPoint(c,t),c[2],c[3]])};
+ if(o.kind==='text'&&((g.arc||0)!==0||/[^A-Z0-9 .!?-]/i.test(g.text))){const b=nativeText(g,t.scale,o.color,E);return {...direct(b),cmds:b.cmds.map(c=>[...transformPoint(c,{...t,scale:1}),c[2],c[3]]),mergeable:true};}
  if(o.kind==='text')r=E.nativeLettering(g.text,g.height*t.scale,o.color,g.style);
  else if(o.kind==='applique')r=E.appliqueRect(g.width*t.scale,g.height*t.scale,o.color,g.border*t.scale);
  else if(o.kind==='path'||(o.kind==='shape'&&['running','bean'].includes(s.mode)))r=E.pathObject(g.paths.map(p=>(o.kind==='shape'?[...p,p[0]]:p).map(q=>q.map(v=>v*t.scale))),o.color,s.mode==='bean');

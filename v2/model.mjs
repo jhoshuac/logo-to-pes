@@ -28,7 +28,7 @@ export function validateProject(p){
    for(const path of g.paths){check(Array.isArray(path)&&path.length>=(['shape','appliqueShape'].includes(o.kind)?3:2)&&path.every(point),'points');pts+=path.length;}
    if(o.kind==='satin')check(g.paths.length===2,'rails');if(o.kind==='appliqueShape')check(num(g.border,1,5),'border');
   }else if(o.kind==='bezier'){check(Array.isArray(g.nodes)&&g.nodes.length>=2&&g.nodes.length<=2000&&typeof g.closed==='boolean'&&(!g.closed||g.nodes.length>=3)&&g.nodes.every(n=>n&&point(n.p)&&point(n.in)&&point(n.out)),'bezier');pts+=g.nodes.length*3;
-  }else if(o.kind==='text')check(str(g.text,60)&&/^[A-Z0-9 .!?-]+$/i.test(g.text)&&num(g.height,3,40)&&['single','bean','italic'].includes(g.style),'text');
+  }else if(o.kind==='text')check(str(g.text,60)&&/^[A-ZÁÉÍÓÚÜÑ0-9 .!?-]+$/i.test(g.text)&&num(g.height,3,40)&&['single','bean','italic'].includes(g.style)&&(!g.arc||num(g.arc,-90,90)),'text');
   else if(o.kind==='applique')check(num(g.width,5,85)&&num(g.height,5,85)&&num(g.border,1,5)&&g.border<Math.min(g.width,g.height)/2,'applique');
   else if(o.kind==='mask'){
    check(int(g.w,1,1000)&&int(g.h,1,1000)&&num(g.mmPerPixel,.04,1)&&Array.isArray(g.runs)&&g.runs.length%2===0,'mask');
