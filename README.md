@@ -112,3 +112,5 @@ Use the guided satin and Bézier tools to draw paths, trace a bitmap mask to vec
 Open `/v2/production/` on the V2 branch for batch logo conversion, embroidery pricing, downloadable calibration samplers, fabric profiles, thread inventory and opt-in offline access. All project and inventory files are explicitly downloaded or imported; no automatic user-data storage.
 
 Optional formats: `pip install pyembroidery` then `python tools/convert_format.py design.pes design.dst` (or `.exp`, `.jef`, `.vp3`). The utility runs locally, refuses overwrites, and decodes the result to check geometry. These formats are not the Studio's normal SE625 export; check the actual target machine and thread order.
+
+V2 has three dedicated workspaces: `/v2/quick/` (automatic variant comparison), `/v2/` (Embroidery Studio), and `/v2/production/` (calibration, inventory and production). The original converter and editor remain available.

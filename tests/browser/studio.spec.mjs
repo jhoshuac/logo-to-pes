@@ -66,3 +66,11 @@ test('smart variation comparison and reversible corrections',async({page})=>{
  await page.locator('#reviewDialog .variantCard button').first().click();await expect(page.locator('#reviewDialog')).not.toBeVisible();
  await page.locator('#compile').click();await expect(page.locator('#export')).toBeEnabled({timeout:30000});
 });
+
+test('quick converter builds three variants from local bitmap',async({page})=>{
+ await page.goto('/v2/quick/');const data=await page.evaluate(()=>{const cv=document.createElement('canvas');cv.width=cv.height=96;const ctx=cv.getContext('2d');ctx.fillStyle='#203e75';ctx.fillRect(16,16,64,64);return cv.toDataURL('image/png').split(',')[1];});
+ await page.locator('#artwork').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});await page.locator('#compare').click();
+ await expect(page.locator('#results .card')).toHaveCount(3,{timeout:30000});
+ const button=page.locator('#results .card button.primary').first();await expect(button).toBeEnabled();
+ const dl=page.waitForEvent('download');await button.click();expect((await dl).suggestedFilename()).toBe('economy.pes');
+});
