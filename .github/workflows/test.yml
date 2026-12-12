@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: node --experimental-vm-modules tests/startup.test.mjs
       - run: node tests/engine.test.js
       - run: node tests/background.test.mjs
       - run: node tests/fidelity.test.mjs

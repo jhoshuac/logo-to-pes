@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+ test('Studio and Quick initialize without module errors',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));for(const path of ['/v2/','/v2/quick/']){await page.goto(path);await expect(page.locator('html')).toHaveAttribute('data-app-ready','true',{timeout:10000});await expect(page.locator('#startupError')).toBeHidden();}expect(errors).toEqual([]);});
 test('blank, shape, compile, PES export, out-of-field guard',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/v2/');

@@ -1,5 +1,5 @@
-import {hoopField,outlines} from './geometry.mjs';
-import {decodeMask,transformPoint} from './model.mjs';
+import {outlines} from './geometry.mjs';
+import {hoopField,decodeMask,transformPoint} from './model.mjs';
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const masks=new WeakMap();
 function maskCanvas(o){let cached=masks.get(o.geometry);if(cached&&cached.color===o.color)return cached.cv;let cv;const g=o.geometry;cv=document.createElement('canvas');cv.width=g.w;cv.height=g.h;const ctx=cv.getContext('2d'),im=ctx.createImageData(g.w,g.h),a=decodeMask(g);
