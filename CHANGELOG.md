@@ -212,3 +212,7 @@ Implementation commits: [6b0b811](https://github.com/jhoshuac/logo-to-pes/commit
 ### Startup regression hotfix
 
 Fixed the incorrect `hoopField` named import in `v2/render.mjs` (it belongs to `model.mjs`, not `geometry.mjs`). The error prevented both Studio and Quick from initializing, causing 39 browser regression failures. Added an actual ES module graph linking test for all V2 entrypoints, cross-browser startup smoke coverage and a visible bilingual startup failure/reload message. Updated offline cache version. No hoop or satin functionality removed.
+
+### Cache recovery and startup diagnostics
+
+The startup fix's full CI run passed initialization in all three browsers and 43/45 browser tests overall; only two freehand tests failed. A subsequent user screenshot still showed startup failure on the deployed site (the precise client exception was not available). Added versioned browser module URLs using import maps, app-scoped cache repair at `/v2/recover.html`, diagnostic error details, and fresh offline snapshot requests. The selection-size toolbar stays hidden while drawing, and the freehand test measures the current canvas after each tool selection. No embroidery features removed. Versioned URLs and offline cache manifest must be updated together on future releases.
