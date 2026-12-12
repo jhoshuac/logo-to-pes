@@ -2,9 +2,9 @@ import {makeObject,encodeMask,LIMITS} from './model.mjs';
 export function importPes(bytes,name,E){if(bytes.byteLength>LIMITS.bytes)throw Error('file-size');const d=E.readPES(bytes);if(!d.stitches)throw Error('empty');let x=Infinity,y=Infinity;for(const c of d.cmds){x=Math.min(x,c[0]);y=Math.min(y,c[1]);}return [makeObject('stitches',{threads:d.threads,cmds:d.cmds.filter(c=>c[2]!==E.END).map(c=>[(c[0]-x)/10,(c[1]-y)/10,c[2]])},{name,transform:{x:5,y:5}})];}
 export async function importBitmap(file,E,skipBackground){
  if(file.size>LIMITS.bytes)throw Error('file-size');const im=await createImageBitmap(file);try{
- const f=Math.min(1,320/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*f)),h=Math.max(1,Math.round(im.height*f)),cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0,w,h);const rgba=ctx.getImageData(0,0,w,h).data,an=E.analyzeColors(rgba,w,h,8),centers=an.results[an.suggested].centers;let bg=-1;
+ const f=Math.min(4,320/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*f)),h=Math.max(1,Math.round(im.height*f)),cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0,w,h);const rgba=ctx.getImageData(0,0,w,h).data,an=E.analyzeColors(rgba,w,h,8),centers=an.results[an.suggested].centers;let bg=-1;
  if(skipBackground){const b=an.border[an.suggested];if(b&&b.transparent<b.total*.5){const max=Math.max(...b.counts);if(max>b.total*.3)bg=b.counts.indexOf(max);}}
- const mmpx=Math.max(.04,80/Math.max(w,h)),labels=E._int.labelImage(rgba,w,h,mmpx,centers,0,null,{fabric:centers.map((_,j)=>j===bg)});
+ const mmpx=Math.max(.04,Math.min(1,80/Math.max(w,h))),labels=E._int.labelImage(rgba,w,h,mmpx,centers,0,null,{fabric:centers.map((_,j)=>j===bg)});
  const objects=[];centers.forEach((c,j)=>{if(j===bg)return;let x0=w,y0=h,x1=-1,y1=-1;for(let k=0;k<labels.length;k++)if(labels[k]===j){const x=k%w,y=Math.floor(k/w);x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);}if(x1<0)return;
  const W=x1-x0+1,H=y1-y0+1,a=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=labels[(y+y0)*w+x+x0]===j?1:0;
  const color=c.map(v=>Math.max(0,Math.min(255,Math.round(v)))).reduce((a,b)=>(a<<8)|b,0);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {mkdirSync,writeFileSync} from 'node:fs';
 import {newProject,makeObject,validateProject,encodeProject,decodeProject,rectangle,ellipse,encodeMask,decodeMask,history,clone} from '../v2/model.mjs';
 import {polygonRaster} from '../v2/geometry.mjs';
 import {createCompiler} from '../v2/digitizer.mjs';
@@ -13,11 +14,12 @@ const raster=polygonRaster(p.objects[0].geometry.paths);const sample=(x,y)=>rast
 assert.deepEqual([...decodeMask({w:5,h:1,runs:encodeMask(Uint8Array.from([0,1,1,0,1]))})],[0,1,1,0,1]);
 const r=compile(p);assert.ok(inspect(r,E).ok);assert.ok(E.readPES(exportPES(r,E,p.name)).stitches>0);
 const outside=clone(p);outside.objects[0].transform.x=95;assert.ok(inspect(compile(outside),E).errors.includes('field'));assert.throws(()=>exportPES(compile(outside),E,'bad'));
+const target=process.env.PES_FIXTURES;if(target)mkdirSync(target,{recursive:true});
 for(let k=0;k<50;k++){const q=newProject();q.name='fixture-'+k;let o;
  if(k%5===0)o=obj('shape',{paths:[rectangle(5+k%12,6+k%9)]},q.name,{mode:'fill',angle:k*7%180,pattern:['normal','brick','diamond'][k%3]});
  else if(k%5===1)o=obj('shape',{paths:[ellipse(8+k%9,5+k%7)]},q.name,{mode:'auto'});
  else if(k%5===2)o=obj('path',{paths:[[[0,0],[4,k%6],[8,0],[12,5]]]},q.name,{mode:k%2?'bean':'running'});
  else if(k%5===3)o=obj('text',{text:'A'+k,height:5+k%5,style:'bean'},q.name);
  else o=obj('applique',{width:12+k%6,height:10+k%4,border:2},q.name);
- q.objects.push(o);const r=compile(q),quality=inspect(r,E);assert.ok(quality.ok,q.name+': '+quality.errors.join(','));assert.ok(exportPES(r,E,q.name).length>500);}
+ q.objects.push(o);const r=compile(q),quality=inspect(r,E);assert.ok(quality.ok,q.name+': '+quality.errors.join(','));const bytes=exportPES(r,E,q.name);assert.ok(bytes.length>500);if(target)writeFileSync(target+'/'+q.name+'.pes',bytes);}
 console.log('50 synthetic design fixtures + model, geometry and export safety tests passed');

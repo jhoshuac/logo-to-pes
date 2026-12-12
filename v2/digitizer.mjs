@@ -7,7 +7,7 @@ export function digitizeObject(o,E,fabric='cotton'){
  if(o.kind==='text')r=E.nativeLettering(g.text,g.height*t.scale,o.color,g.style);
  else if(o.kind==='applique')r=E.appliqueRect(g.width*t.scale,g.height*t.scale,o.color,g.border*t.scale);
  else if(o.kind==='path'||(o.kind==='shape'&&['running','bean'].includes(s.mode)))r=E.pathObject(g.paths.map(p=>(o.kind==='shape'?[...p,p[0]]:p).map(q=>q.map(v=>v*t.scale))),o.color,s.mode==='bean');
- else{const a=o.kind==='mask'?maskRaster(g,t.scale):polygonRaster(g.paths,t.scale);ox=a.ox;oy=a.oy;
+ else{if(o.kind==='mask'&&s.mode==='running')throw Error('mask-running-unsupported');const a=o.kind==='mask'?maskRaster(g,t.scale):polygonRaster(g.paths,t.scale);ox=a.ox;oy=a.oy;
  const c={rgb:[o.color>>16&255,o.color>>8&255,o.color&255],thread:o.color,stitch:true,mode:s.mode,pattern:s.pattern,density:s.spacing,angle:s.angle,underlay:s.underlay};
  r=E.digitize({...a,colors:[c],order:[0],angle:s.angle,bean:s.mode==='bean',satinMax:s.mode==='fill'?0:4.5,density:s.spacing,satinSpacing:s.spacing,pull:s.pull,fillPull:s.pull,underlay:s.underlay,fine:true});}
  if(!r||!r.stitches)return null;const T={...t,scale:1};

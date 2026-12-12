@@ -39,7 +39,7 @@ export function validateProject(p){
  }
  return clone(p);
 }
-export const encodeProject=p=>JSON.stringify(validateProject(p));
+export function encodeProject(p){const s=JSON.stringify(validateProject(p));check(s.length<=LIMITS.bytes,'file-size');return s;}
 export function decodeProject(s){check(typeof s==='string'&&s.length<=LIMITS.bytes,'file-size');return validateProject(JSON.parse(s));}
 export const rectangle=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
 export const ellipse=(w,h,n=72)=>Array.from({length:n},(_,k)=>[w/2+w/2*Math.cos(k*2*Math.PI/n),h/2+h/2*Math.sin(k*2*Math.PI/n)]);
