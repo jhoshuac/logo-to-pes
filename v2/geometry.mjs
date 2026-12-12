@@ -1,4 +1,5 @@
 import {decodeMask,transformPoint,rectangle} from './model.mjs';
+import {flattenBezier} from './professional.mjs';
 // Even-odd scan conversion preserves holes. A one-mm margin permits underlay/pull.
 export function polygonRaster(paths,scale=1){
  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const p of paths)for(const q of p){x0=Math.min(x0,q[0]*scale);x1=Math.max(x1,q[0]*scale);y0=Math.min(y0,q[1]*scale);y1=Math.max(y1,q[1]*scale);}
@@ -11,7 +12,8 @@ export function polygonRaster(paths,scale=1){
 }
 export function maskRaster(g,scale){const a=decodeMask(g),labels=new Int16Array(a.length).fill(-1);for(let k=0;k<a.length;k++)if(a[k])labels[k]=0;return {labels,W:g.w,H:g.h,mmpx:g.mmPerPixel*scale,ox:0,oy:0};}
 export function outlines(o){const g=o.geometry;let p;
- if(o.kind==='shape'||o.kind==='path')p=g.paths;
+ if(['shape','path','satin','appliqueShape'].includes(o.kind))p=g.paths;
+ else if(o.kind==='bezier')p=[flattenBezier(g.nodes,g.closed)];
  else if(o.kind==='mask')p=[rectangle(g.w*g.mmPerPixel,g.h*g.mmPerPixel)];
  else if(o.kind==='text')p=[rectangle(g.text.length*g.height*.84,g.height)];
  else if(o.kind==='applique')p=[rectangle(g.width,g.height)];
