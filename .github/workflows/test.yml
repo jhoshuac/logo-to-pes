@@ -12,6 +12,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: node tests/engine.test.js
+      - run: node tests/professional.test.mjs
       - run: PES_FIXTURES=/tmp/pes-fixtures node tests/v2.test.mjs
       - run: python -m pip install pyembroidery
       - run: python tests/verify_pes.py /tmp/pes-fixtures

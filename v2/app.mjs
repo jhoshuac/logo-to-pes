@@ -1,10 +1,13 @@
 import '../src/engine.js';
 import {newProject,makeObject,clone,history,rectangle,ellipse,encodeProject,decodeProject,LIMITS,transformPoint} from './model.mjs';
 import {drawWorkspace,hitObject} from './render.mjs';
+import {traceMask} from './professional.mjs';
+import {decodeMask} from './model.mjs';
+import {outlines} from './geometry.mjs';
 import {importPes,importBitmap,importSvg} from './import.mjs';
 import {EN,ES} from './lang.mjs';
 const E=globalThis.Emb,$=id=>document.getElementById(id),cv=$('canvas');
-let compiling=false;
+let compiling=false,firstRail=null;
 let lang='en',H=history(newProject()),selected=null,view='design',compiled=null,quality=null,pesBytes=null,job=0,worker=null,zoom=1,drawKind=null,points=[],nodes=false,drag=null,preview=null,playing=false,lastFrame=0;
 const t=k=>lang==='es'?(ES[k]||EN[k]||k):(EN[k]||k),p=()=>H.value,sel=()=>p().objects.find(o=>o.id===selected);
 const originalLabels=new Map([...document.querySelectorAll('[data-t]')].map(el=>[el,el.textContent]));
@@ -15,14 +18,15 @@ function invalidate(){job++;if(worker&&compiling){worker.terminate();worker=null
 function change(next){H.set(next);invalidate();refresh();}
 function mutate(fn){const next=clone(p());fn(next);change(next);}
 function add(objects){if(!objects.length)throw Error('empty');mutate(q=>q.objects.push(...objects));selected=objects.at(-1).id;refresh();}
-function render(){drawWorkspace(cv,preview||p(),{selected,view,compiled,count:+$('scrub').value,relief:$('relief').checked,jumps:$('jumps').checked,points,nodes,locations:quality?.locations||[]});}
+function render(){drawWorkspace(cv,preview||p(),{selected,view,compiled,count:+$('scrub').value,relief:$('relief').checked,jumps:$('jumps').checked,points,nodes,locations:$('diagnostics').checked?(quality?.locations||[]):[]});}
 function refresh(){
  const list=$('layers');list.replaceChildren();p().objects.forEach((o,k)=>{const b=document.createElement('button');b.className='layer';b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.id===selected));b.setAttribute('aria-pressed',String(o.id===selected));const dot=document.createElement('span');dot.className='dot';dot.style.background='#'+o.color.toString(16).padStart(6,'0');const name=document.createElement('span');name.className='layername';name.textContent=(k+1)+'. '+o.name+(o.visible?'':' ○');b.append(dot,name);b.onclick=()=>{selected=o.id;refresh();};list.append(b);});
  const o=sel();$('properties').hidden=!o;$('noSelection').hidden=!!o;for(const id of ['remove','duplicate','up','down'])$(id).disabled=!o;
- if(o){$('name').value=o.name;$('color').value='#'+o.color.toString(16).padStart(6,'0');$('visible').checked=o.visible;for(const k of ['x','y','rotation','scale'])$(k).value=o.transform[k];$('scale').min=o.kind==='stitches'?.8:.1;$('scale').max=o.kind==='stitches'?1.2:4;$('color').disabled=o.kind==='stitches';$('stitchSettings').hidden=!['shape','path','mask'].includes(o.kind);for(const k of ['mode','spacing','angle','pull','underlay','pattern'])$(k).value=o.settings[k];for(const op of $('mode').options)op.disabled=(o.kind==='path'&&!['running','bean','auto'].includes(op.value))||(o.kind==='mask'&&op.value==='running');}
+ if(o){$('name').value=o.name;$('color').value='#'+o.color.toString(16).padStart(6,'0');$('visible').checked=o.visible;for(const k of ['x','y','rotation','scale'])$(k).value=o.transform[k];$('scale').min=o.kind==='stitches'?.8:.1;$('scale').max=o.kind==='stitches'?1.2:4;$('color').disabled=o.kind==='stitches';$('stitchSettings').hidden=!['shape','path','mask','satin','appliqueShape','bezier'].includes(o.kind);for(const k of ['mode','spacing','angle','pull','underlay','pattern'])$(k).value=o.settings[k];for(const op of $('mode').options)op.disabled=(o.kind==='path'&&!['running','bean','auto'].includes(op.value))||(o.kind==='mask'&&op.value==='running');}
+ $('advancedObject').hidden=!o;$('trace').hidden=o?.kind!=='mask';$('asApplique').hidden=o?.kind!=='shape';$('bezierPanel').hidden=o?.kind!=='bezier';$('needlePanel').hidden=o?.kind!=='stitches';$('freeze').disabled=!compiled?.parts?.some(x=>x.id===selected)||o?.kind==='stitches';$('worksheet').disabled=!quality?.ok;if(o?.kind==='bezier')showHandles();if(o?.kind==='stitches')showNeedle();
  $('fabric').value=p().fabric;$('undo').disabled=!H.canUndo;$('redo').disabled=!H.canRedo;$('export').disabled=!quality?.ok||!pesBytes;$('print').disabled=!quality?.ok;$('stitchView').disabled=!compiled?.result;$('designView').setAttribute('aria-pressed',view==='design');$('stitchView').setAttribute('aria-pressed',view==='stitches');$('timeline').hidden=view!=='stitches';$('nodeMode').setAttribute('aria-pressed',nodes);$('finishPath').hidden=!drawKind;$('cancelPath').hidden=!drawKind;
  const q=$('quality');q.replaceChildren();const row=(text,cls='')=>{const el=document.createElement('div');el.className='qualityrow '+cls;el.textContent=text;q.append(el);};
- if(quality){row(t(quality.ok?'valid':'invalid'),quality.ok?'success':'error');quality.errors.forEach(k=>row(t(k),'error'));quality.warnings.forEach(k=>row(t(k),'warning'));row(t('stitchCount')+': '+quality.stitches.toLocaleString(lang));row(t('thread')+': '+(quality.threadMM/1000).toFixed(2)+' m');row(t('longJumps')+': '+quality.longJumps);row(t('colorChanges')+': '+(quality.colorChanges||0));setHint('done');}else{row(t(p().objects.length?'dirty':'blank'));setHint(drawKind?'draw':p().objects.length?'dirty':'blank');}
+ if(quality){row(t(quality.ok?'valid':'invalid'),quality.ok?'success':'error');quality.errors.forEach(k=>row(t(k),'error'));quality.warnings.forEach(k=>row(t(k),'warning'));row(t('stitchCount')+': '+quality.stitches.toLocaleString(lang));row(t('thread')+': '+(quality.threadMM/1000).toFixed(2)+' m');row(t('longJumps')+': '+quality.longJumps);row(t('colorChanges')+': '+(quality.colorChanges||0));row(t('estimate')+': ~'+Math.ceil(quality.estimatedMinutes||0)+' min');setHint('done');}else{row(t(p().objects.length?'dirty':'blank'));setHint(drawKind==='rail1'?'railHint':drawKind==='rail2'?'rail2':drawKind==='bezier'?'curveHint':drawKind?'draw':p().objects.length?'dirty':'blank');}
  render();}
 function error(err){console.error(err);setHint('failed');}
 $('lang').onclick=()=>{lang=lang==='en'?'es':'en';translate();};
@@ -42,13 +46,18 @@ let dialogKind=null;function dialog(kind){dialogKind=kind;$('dialogTitle').textC
  if(k==='text')o=makeObject('text',{text:$('createText').value,height:h,style:$('createStyle').value},opt);
  else if(k==='applique')o=makeObject('applique',{width:w,height:h,border:+$('createBorder').value},opt);
  else o=makeObject('shape',{paths:[k==='rect'?rectangle(w,h):ellipse(w,h)]},opt);add([o]);$('createDialog').close();}catch(err){error(err);}};
- function beginPath(kind){drawKind=kind;points=[];view='design';nodes=false;refresh();} $('poly').onclick=()=>beginPath('shape');$('path').onclick=()=>beginPath('path');
- $('cancelPath').onclick=()=>{drawKind=null;points=[];refresh();};
- $('finishPath').onclick=()=>{if(points.length<(drawKind==='shape'?3:2))return;try{const kind=drawKind,o=makeObject(kind,{paths:[points.slice()]},{name:t(kind==='shape'?'poly':'path'),settings:{mode:kind==='path'?'running':'auto'}});drawKind=null;points=[];add([o]);}catch(err){error(err);}};
+ function beginPath(kind){drawKind=kind;firstRail=null;points=[];view='design';nodes=false;refresh();} $('poly').onclick=()=>beginPath('shape');$('path').onclick=()=>beginPath('path');$('guided').onclick=()=>beginPath('rail1');$('curve').onclick=()=>beginPath('bezier');
+ $('cancelPath').onclick=()=>{drawKind=null;firstRail=null;points=[];refresh();};
+ $('finishPath').onclick=()=>{if(points.length<(drawKind==='shape'?3:2))return;try{
+ if(drawKind==='rail1'){firstRail=points.slice();drawKind='rail2';points=[];refresh();return;}
+ let kind=drawKind,g={paths:[points.slice()]},opt={name:t(kind==='shape'?'poly':'path'),settings:{mode:kind==='path'?'running':'auto'}};
+ if(kind==='rail2'){kind='satin';g={paths:[firstRail,points.slice()]};opt.name=t('guided');opt.settings.mode='satin';}
+ if(kind==='bezier'){g={closed:false,nodes:points.map((p,i)=>{const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],d=[(b[0]-a[0])/6,(b[1]-a[1])/6];return {p,in:[p[0]-d[0],p[1]-d[1]],out:[p[0]+d[0],p[1]+d[1]]};})};opt.name=t('curve');opt.settings.mode='running';}
+ const o=makeObject(kind,g,opt);drawKind=null;firstRail=null;points=[];add([o]);}catch(err){error(err);}};
  $('nodeMode').onclick=()=>{nodes=!nodes;view='design';refresh();};
  function loc(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*100/r.width,(e.clientY-r.top)*100/r.height];}
  cv.onpointerdown=e=>{if(view!=='design')return;const a=loc(e);if(drawKind){points.push(a.map(v=>Math.round(v*10)/10));render();return;}const o=sel();
- if(nodes&&o&&['shape','path'].includes(o.kind)){let best=null,dist=2;for(let i=0;i<o.geometry.paths.length;i++)for(let j=0;j<o.geometry.paths[i].length;j++){const q=transformPoint(o.geometry.paths[i][j],o.transform),d=Math.hypot(a[0]-q[0],a[1]-q[1]);if(d<dist){dist=d;best=[i,j];}}if(best){drag={id:o.id,a,node:best};cv.setPointerCapture(e.pointerId);return;}}
+ if(nodes&&o&&['shape','path','satin','appliqueShape'].includes(o.kind)){let best=null,dist=2;for(let i=0;i<o.geometry.paths.length;i++)for(let j=0;j<o.geometry.paths[i].length;j++){const q=transformPoint(o.geometry.paths[i][j],o.transform),d=Math.hypot(a[0]-q[0],a[1]-q[1]);if(d<dist){dist=d;best=[i,j];}}if(best){drag={id:o.id,a,node:best};cv.setPointerCapture(e.pointerId);return;}}
  selected=hitObject(p(),a);refresh();if(selected){drag={id:selected,a};cv.setPointerCapture(e.pointerId);}};
  cv.onpointermove=e=>{if(!drag)return;const a=loc(e),q=clone(p()),o=q.objects.find(o=>o.id===drag.id),dx=a[0]-drag.a[0],dy=a[1]-drag.a[1];if(!o)return;
  if(drag.node){const [i,j]=drag.node,t=o.transform,r=-t.rotation*Math.PI/180,x=a[0]-t.x,y=a[1]-t.y;o.geometry.paths[i][j]=[(x*Math.cos(r)-y*Math.sin(r))/t.scale,(x*Math.sin(r)+y*Math.cos(r))/t.scale];}else{o.transform.x+=dx;o.transform.y+=dy;}preview=q;render();};
@@ -64,9 +73,25 @@ let dialogKind=null;function dialog(kind){dialogKind=kind;$('dialogTitle').textC
  $('cancelCompile').onclick=()=>{invalidate();refresh();};
  $('export').onclick=()=>{if(quality?.ok&&pesBytes)download(pesBytes,'design.pes','application/octet-stream');};
  function updateProgress(){$('progress').textContent=$('scrub').value+' / '+$('scrub').max;}
- $('scrub').oninput=()=>{stop();updateProgress();render();};$('relief').onchange=render;$('jumps').onchange=render;
+ $('scrub').oninput=()=>{stop();updateProgress();render();};$('relief').onchange=render;$('jumps').onchange=render;$('diagnostics').onchange=render;
  $('play').onclick=()=>{if(playing){stop();return;}if(+$('scrub').value>=+$('scrub').max)$('scrub').value=0;playing=true;lastFrame=performance.now();$('play').textContent=t('pause');requestAnimationFrame(frame);};
  function frame(now){if(!playing)return;const elapsed=now-lastFrame;if(elapsed<16){requestAnimationFrame(frame);return;}lastFrame=now;$('scrub').value=Math.min(+$('scrub').max,+$('scrub').value+Math.max(1,Math.floor(elapsed*.12)));updateProgress();render();if(+$('scrub').value>=+$('scrub').max){stop();return;}requestAnimationFrame(frame);}
  $('print').onclick=()=>{if(!quality?.ok||!compiled?.result)return;const r=compiled.result,w=window.open('','_blank','width=760,height=800');if(!w)return;const doc=w.document;doc.title='PES template';const h=doc.createElement('p');h.textContent=t('printHelp');doc.body.append(h);const ns='http://www.w3.org/2000/svg',svg=doc.createElementNS(ns,'svg');svg.setAttribute('width','100mm');svg.setAttribute('height','110mm');svg.setAttribute('viewBox','0 0 100 110');let prev=null,ci=0,d='';const flush=()=>{if(!d)return;const path=doc.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('stroke','#'+(r.threads[ci]??0).toString(16).padStart(6,'0'));path.setAttribute('fill','none');path.setAttribute('stroke-width','.25');svg.append(path);d='';};for(const c of r.cmds){const q=[c[0]/10+r.offset[0],c[1]/10+r.offset[1]];if(c[2]===5){flush();ci++;}else if(c[2]===0&&prev)d+='M'+prev.join(' ')+'L'+q.join(' ');if(c[2]===0||c[2]===1)prev=q;}flush();const scale=doc.createElementNS(ns,'path');scale.setAttribute('d','M5 104h50 M5 102v4 M55 102v4');scale.setAttribute('stroke','black');scale.setAttribute('fill','none');svg.append(scale);doc.body.append(svg);const b=doc.createElement('button');b.textContent=t('print');b.onclick=()=>w.print();doc.body.append(b);};
  document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||$('createDialog').open)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();}if(e.key==='Delete'&&selected)$('remove').click();if(e.key==='Escape'&&drawKind)$('cancelPath').click();});
+
+function updateSelected(fn){const id=selected;if(!sel())return;try{mutate(q=>fn(q.objects.find(o=>o.id===id)));}catch(e){error(e);}}
+$('trace').onclick=()=>updateSelected(o=>{const g=o.geometry,paths=traceMask(decodeMask(g),g.w,g.h,g.mmPerPixel);if(!paths.length)throw Error('empty');o.kind='shape';o.geometry={paths};});
+$('asApplique').onclick=()=>updateSelected(o=>{const raw=prompt(t('borderWidth'),'2.5');if(raw===null)return;const border=Number(raw);o.kind='appliqueShape';o.geometry={paths:o.geometry.paths,border};});
+$('center').onclick=()=>updateSelected(o=>{const a=outlines(o).flat();let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const p of a){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}o.transform.x+=50-(x0+x1)/2;o.transform.y+=50-(y0+y1)/2;});
+$('matchThread').onclick=()=>updateSelected(o=>{if(o.kind==='stitches')return;o.color=E.PEC_PALETTE[E.nearestIndex(o.color,E.PEC_PALETTE)];});
+$('customPreset').onclick=()=>{const o=sel();if(o)mutate(q=>{for(const a of q.objects)a.settings=clone(o.settings);});};
+function showHandles(){const o=sel(),k=Math.max(0,Math.min(o.geometry.nodes.length-1,Math.floor(+$('nodeIndex').value||1)-1)),n=o.geometry.nodes[k];$('nodeIndex').max=o.geometry.nodes.length;$('nodeIndex').value=k+1;for(const [id,v] of [['handleIX',n.in[0]],['handleIY',n.in[1]],['handleOX',n.out[0]],['handleOY',n.out[1]]])$(id).value=v;}
+$('nodeIndex').onchange=()=>{if(sel()?.kind==='bezier')showHandles();};$('applyHandles').onclick=()=>updateSelected(o=>{const n=o.geometry.nodes[+$('nodeIndex').value-1];n.in=[+$('handleIX').value,+$('handleIY').value];n.out=[+$('handleOX').value,+$('handleOY').value];});
+$('freeze').onclick=()=>{const part=compiled?.parts?.find(x=>x.id===selected);if(!part)return;updateSelected(o=>{o.kind='stitches';o.geometry={cmds:part.cmds.filter(c=>c[2]!==E.END).map(c=>c.slice()),threads:part.threads.slice()};o.transform={x:0,y:0,rotation:0,scale:1};});};
+function needleList(o){return o.geometry.cmds.map((c,i)=>c[2]===E.STITCH?i:-1).filter(i=>i>=0);}
+function showNeedle(){const o=sel(),a=needleList(o),k=Math.max(0,Math.min(a.length-1,Math.floor(+$('needleIndex').value||1)-1)),c=o.geometry.cmds[a[k]];$('needleIndex').max=a.length;$('needleIndex').value=k+1;$('needleEditX').value=c[0];$('needleEditY').value=c[1];}
+$('needleIndex').onchange=()=>{if(sel()?.kind==='stitches')showNeedle();};
+for(const [id,action] of [['editNeedle','move'],['insertNeedle','insert'],['deleteNeedle','delete']])$(id).onclick=()=>updateSelected(o=>{const a=needleList(o),i=a[+$('needleIndex').value-1],c=o.geometry.cmds[i],x=+$('needleEditX').value,y=+$('needleEditY').value;if(!c)throw Error('needle');if(action==='move'){c[0]=x;c[1]=y;}else if(action==='insert')o.geometry.cmds.splice(i+1,0,[x,y,E.STITCH,c[3]]);else o.geometry.cmds.splice(i,1);});
+$('worksheet').onclick=()=>{if(!quality?.ok||!compiled?.result)return;const w=window.open('','_blank','width=760,height=800');if(!w)return;const d=w.document;d.title=t('worksheet');const add=(tag,text)=>{const el=d.createElement(tag);el.textContent=text;d.body.append(el);};add('h1',p().name+' — '+t('worksheet'));add('p','Brother SE625 · 100 × 100 mm');add('p',t('stitchCount')+': '+quality.stitches+' · '+t('thread')+': '+(quality.threadMM/1000).toFixed(2)+' m · '+t('estimate')+': ~'+Math.ceil(quality.estimatedMinutes)+' min');add('h2',t('objects'));const names=E.exportThreadNames(compiled.result.threads);compiled.result.threads.forEach((c,i)=>add('p',(i+1)+'. '+names[i]+' · #'+c.toString(16).padStart(6,'0')));add('p',t('disclaimer'));const b=d.createElement('button');b.textContent=t('print');b.onclick=()=>w.print();d.body.append(b);};
+
  refresh();resize();

@@ -2,8 +2,8 @@ import {outlines} from './geometry.mjs';
 import {decodeMask,transformPoint} from './model.mjs';
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const masks=new WeakMap();
-function maskCanvas(o){let cv=masks.get(o.geometry);if(cv)return cv;const g=o.geometry;cv=document.createElement('canvas');cv.width=g.w;cv.height=g.h;const ctx=cv.getContext('2d'),im=ctx.createImageData(g.w,g.h),a=decodeMask(g);
- for(let k=0;k<a.length;k++)if(a[k]){im.data[k*4]=o.color>>16&255;im.data[k*4+1]=o.color>>8&255;im.data[k*4+2]=o.color&255;im.data[k*4+3]=255;}ctx.putImageData(im,0,0);masks.set(o.geometry,cv);return cv;}
+function maskCanvas(o){let cached=masks.get(o.geometry);if(cached&&cached.color===o.color)return cached.cv;let cv;const g=o.geometry;cv=document.createElement('canvas');cv.width=g.w;cv.height=g.h;const ctx=cv.getContext('2d'),im=ctx.createImageData(g.w,g.h),a=decodeMask(g);
+ for(let k=0;k<a.length;k++)if(a[k]){im.data[k*4]=o.color>>16&255;im.data[k*4+1]=o.color>>8&255;im.data[k*4+2]=o.color&255;im.data[k*4+3]=255;}ctx.putImageData(im,0,0);masks.set(o.geometry,{cv,color:o.color});return cv;}
 export function drawWorkspace(cv,project,{selected=null,view='design',compiled=null,count=Infinity,relief=true,jumps=false,points=[],nodes=false,locations=[]}={}){
  const ctx=cv.getContext('2d'),k=cv.width/100;ctx.setTransform(k,0,0,k,0,0);ctx.fillStyle='#f5f1e8';ctx.fillRect(0,0,100,100);
  ctx.strokeStyle='#d5d2c9';ctx.lineWidth=.09;for(let i=0;i<=100;i+=5){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,100);ctx.moveTo(0,i);ctx.lineTo(100,i);ctx.stroke();}
@@ -16,8 +16,8 @@ export function drawWorkspace(cv,project,{selected=null,view='design',compiled=n
  if(o.kind==='mask'){const t=o.transform;ctx.translate(t.x,t.y);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale,t.scale);ctx.drawImage(maskCanvas(o),0,0,o.geometry.w*o.geometry.mmPerPixel,o.geometry.h*o.geometry.mmPerPixel);}
  else if(o.kind==='text'){const t=o.transform;ctx.translate(t.x,t.y);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale,t.scale);ctx.font=o.geometry.height+'px monospace';ctx.textBaseline='top';ctx.fillText(o.geometry.text,0,0);}
  else if(o.kind==='stitches'){let last=null,ci=0;for(const c of o.geometry.cmds){const p=transformPoint(c,o.transform);if(c[2]===5){ci++;last=p;continue;}if(c[2]===0&&last){ctx.strokeStyle=hex(o.geometry.threads[ci]??0);ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...p);ctx.stroke();}if(c[2]===0||c[2]===1)last=p;}}
- else{ctx.beginPath();for(const p of path){ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);if(o.kind!=='path')ctx.closePath();}if(o.kind==='path'||o.kind==='applique'||['running','bean'].includes(o.settings.mode))ctx.stroke();else ctx.fill('evenodd');}ctx.restore();
- if(o.id===selected){ctx.strokeStyle='#1d63da';ctx.lineWidth=.24;ctx.setLineDash([1,1]);for(const p of path){ctx.beginPath();ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);if(o.kind!=='path')ctx.closePath();ctx.stroke();}ctx.setLineDash([]);if(nodes&&['shape','path'].includes(o.kind)){ctx.fillStyle='#fff';for(const p of path)for(const q of p){ctx.fillRect(q[0]-.6,q[1]-.6,1.2,1.2);ctx.strokeRect(q[0]-.6,q[1]-.6,1.2,1.2);}}}
+ else{ctx.beginPath();for(const p of path){ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);if(!['path','satin','bezier'].includes(o.kind)||o.geometry.closed)ctx.closePath();}if(['path','applique','appliqueShape','satin'].includes(o.kind)||(o.kind==='bezier'&&!o.geometry.closed)||['running','bean'].includes(o.settings.mode))ctx.stroke();else ctx.fill('evenodd');}ctx.restore();
+ if(o.id===selected){ctx.strokeStyle='#1d63da';ctx.lineWidth=.24;ctx.setLineDash([1,1]);for(const p of path){ctx.beginPath();ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);if(!['path','satin','bezier'].includes(o.kind)||o.geometry.closed)ctx.closePath();ctx.stroke();}ctx.setLineDash([]);if(nodes&&['shape','path','satin','appliqueShape'].includes(o.kind)){ctx.fillStyle='#fff';for(const p of path)for(const q of p){ctx.fillRect(q[0]-.6,q[1]-.6,1.2,1.2);ctx.strokeRect(q[0]-.6,q[1]-.6,1.2,1.2);}}}
  }
  if(points.length){ctx.strokeStyle='#2159c5';ctx.fillStyle='#2159c5';ctx.lineWidth=.3;ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.stroke();for(const p of points){ctx.beginPath();ctx.arc(...p,.55,0,Math.PI*2);ctx.fill();}}
 }
