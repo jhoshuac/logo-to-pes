@@ -1,0 +1,11 @@
+{
+  "name": "logo-to-pes-tests",
+  "private": true,
+  "scripts": {
+    "test": "node tests/engine.test.js && node tests/v2.test.mjs && node tests/professional.test.mjs && node tests/production.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

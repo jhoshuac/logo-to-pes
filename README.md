@@ -97,3 +97,20 @@ Ambas páginas usan la Brother SE625 por defecto. Para bastidores más grandes s
 On Draw to PES, open Advanced embroidery studio. Save/Open project explicitly downloads or reads an editable .embproj file (nothing is automatically saved). Select a drawing area and Create object to convert it into a separate movable stitch layer. Its source pixels and settings are retained for Apply settings; choose fill, automatic satin, triple running, fill angle, spacing, underlay and tatami/brick/diamond stitch offsets. Reorder the layers before generating stitches. Native lettering includes one original stroke alphabet with single, triple and italic-triple styles (uppercase A–Z, digits and limited punctuation). Rectangular appliqué has three thread stops: placement, tack-down, satin. SVG outline import converts supported geometry to running paths, not filled vector shapes. Needle editing is limited to the current single-file result and is lost when stitches are regenerated. The optional imported-layer split clips stitch segments into horizontal bands with placement marks; it changes the global sew order and is experimental. The converter has an original-image coverage heatmap based on nearest palette classification, and both pages offer shaded thread preview (2D, not a physical 3D simulation).
 
 En Dibujar a PES abre Estudio de bordado avanzado. Guarda o abre archivos .embproj manualmente. Selecciona un área para crear una capa de bordado independiente con ángulo, separación, base y patrón de relleno; cambia sus ajustes y orden de costura. Hay letras nativas de trazo sencillo, triple y cursiva triple, aplicación rectangular de tres pasos, contornos SVG, edición de puntos de aguja y división experimental de capas importadas. El mapa de cobertura y el relieve del hilo son estimaciones; prueba siempre en tela de descarte.
+
+## Studio V2 (development preview)
+
+A separate object-based workspace is available in this development branch at `/v2/`. It does not replace the existing converter or drawing editor. Serve the repository locally with `python3 -m http.server 8765` and open http://localhost:8765/v2/. See [architecture and tests](v2/ARCHITECTURE.md). The V2 workspace defaults to Brother SE625 (100 × 100 mm), and all artwork stays on the device. Project files are explicitly saved and reopened; every new visit is blank. This is not yet a physically verified production release.
+
+El estudio V2 se abre en `/v2/` en esta rama de desarrollo. No reemplaza el convertidor ni el editor clásico. Los proyectos se guardan y abren manualmente; cada visita comienza en blanco. Solo se admite el campo de 100 × 100 mm de la Brother SE625. Falta validar el bordado real.
+
+### Professional tools (V2)
+
+Use the guided satin and Bézier tools to draw paths, trace a bitmap mask to vector contours, convert a shape to appliqué, or freeze a compiled object to persistently editable needle points. New fill patterns, region import, accented curved lettering, 3D thread geometry preview and production worksheets are available. Digital checks do not replace physical sew-outs.
+
+### Production Center
+Open `/v2/production/` on the V2 branch for batch logo conversion, embroidery pricing, downloadable calibration samplers, fabric profiles, thread inventory and opt-in offline access. All project and inventory files are explicitly downloaded or imported; no automatic user-data storage.
+
+Optional formats: `pip install pyembroidery` then `python tools/convert_format.py design.pes design.dst` (or `.exp`, `.jef`, `.vp3`). The utility runs locally, refuses overwrites, and decodes the result to check geometry. These formats are not the Studio's normal SE625 export; check the actual target machine and thread order.
+
+V2 has three dedicated workspaces: `/v2/quick/` (automatic variant comparison), `/v2/` (Embroidery Studio), and `/v2/production/` (calibration, inventory and production). The original converter and editor remain available.
