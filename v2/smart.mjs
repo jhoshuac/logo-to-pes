@@ -27,7 +27,7 @@ export function regionStats(o){
  return {area:area*o.transform.scale**2,long:long*o.transform.scale,short:short*o.transform.scale,angle:((axis+90)%180+180)%180};
 }
 export function smartSettings(project,level='balanced'){
- const p=clone(project),f=FABRIC_GUIDE[p.fabric];for(const o of p.objects){if(!filled(o))continue;const a=regionStats(o);if(!a)continue;const s=o.settings;s.angle=Math.round(a.angle)%180;s.spacing=clamp(f.spacing+(level==='economy'?.09:level==='detail'?-.05:0)+(a.area>400?.025:0),.30,.60);s.pull=f.pull;s.underlay=a.short<1.4?'light':f.underlay;const width=o.kind==='mask'?localWidth(decodeMask(o.geometry),o.geometry.w,o.geometry.h,o.geometry.mmPerPixel)*o.transform.scale:a.short;s.mode=s.preserveLines||width<2.5||a.short<5||a.area<14?'auto':'fill';if(width<.65&&a.short<.65&&!s.fineSatin)s.mode='bean';if(s.preserveLines)s.underlay='light';}
+ const p=clone(project),f=FABRIC_GUIDE[p.fabric];for(const o of p.objects){if(!filled(o))continue;const a=regionStats(o);if(!a)continue;const s=o.settings;s.angle=Math.round(a.angle)%180;s.spacing=clamp(f.spacing+(level==='economy'?.09:level==='detail'?-.05:0)+(a.area>400?.025:0),.30,.60);s.pull=f.pull;s.underlay=a.short<1.4?'light':f.underlay;const width=o.kind==='mask'?localWidth(decodeMask(o.geometry),o.geometry.w,o.geometry.h,o.geometry.mmPerPixel)*o.transform.scale:a.short;s.mode=s.fineSatin||s.preserveLines||width<2.5||a.short<5||a.area<14?'auto':'fill';if(width<.65&&a.short<.65&&!s.fineSatin)s.mode='bean';if(s.preserveLines)s.underlay='light';}
  return validateProject(p);
 }
 // Safe precedence: do not reorder overlapping objects or cross explicit stops.

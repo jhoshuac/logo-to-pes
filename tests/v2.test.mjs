@@ -1,3 +1,4 @@
+import {fitProject} from '../v2/smart.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -23,3 +24,5 @@ for(let k=0;k<50;k++){const q=newProject();q.name='fixture-'+k;let o;
  else o=obj('applique',{width:12+k%6,height:10+k%4,border:2},q.name);
  q.objects.push(o);const r=compile(q),quality=inspect(r,E);assert.ok(quality.ok,q.name+': '+quality.errors.join(','));const bytes=exportPES(r,E,q.name);assert.ok(bytes.length>500);if(target)writeFileSync(target+'/'+q.name+'.pes',bytes);}
 console.log('50 synthetic design fixtures + model, geometry and export safety tests passed');
+
+const small=newProject();small.hoop='60x20';small.objects=[obj('shape',{paths:[rectangle(35,1.2)]},'fine-satin',{satinMax:1.5,fineSatin:true},{x:30,y:49})];assert.equal(decodeProject(encodeProject(small)).hoop,'60x20');const smallResult=compile(small);assert.ok(inspect(smallResult,E).ok);assert.ok(smallResult.result.cmds.some(c=>c[2]===E.STITCH&&c[3]==='satin'));assert.ok(exportPES(smallResult,E,'small').length>500);small.objects[0].transform.y=25;assert.ok(inspect(compile(small),E).errors.includes('field'));assert.throws(()=>exportPES(compile(small),E,'bad'));assert.ok(inspect(compile(fitProject(small,1.5)),E).ok);assert.throws(()=>validateProject({...small,hoop:'unknown'}));

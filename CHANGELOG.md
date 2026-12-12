@@ -202,3 +202,9 @@ Full comparison: [baseline → snapshot](https://github.com/jhoshuac/logo-to-pes
 ---
 
 Documentation added after the last recorded implementation commit. No application code is changed by this changelog.
+
+## Follow-up — small hoop and fine satin
+
+Added Brother SA431 / EF61 (nominal 1 × 2.5 in; actual width 60 mm × height 20 mm, [Brother SE625 accessory specifications](https://support.brother.com/g/b/colist.aspx?c=us&cao=hfemba&lang=en&pfs=1&prod=hf_se625eus)) to both classic pages, Studio and Quick. V2 preserves its 100 mm workspace coordinates and shows the smaller centered sewing field; export validates final stitches against the selected field. Fit and bitmap/SVG import respect the smaller field; raw PES is not automatically rescaled. The default remains 100 × 100 mm. Fine satin allows an experimental running-to-satin cutoff of about 0.30 mm rather than 0.50 mm, and maximum automatic satin width is adjustable down to 0.5 mm (1.5 mm preset available). Existing projects retain default behavior. Synthetic 0.4, 0.8 and 1.2 mm columns produced satin; small-hoop export, out-of-field rejection and proportional fit passed isolated compiler checks. Actual small-hoop and fine satin sew-outs remain unverified. Production Center samplers and batch conversion still use the standard hoop.
+
+Implementation commits: [6b0b811](https://github.com/jhoshuac/logo-to-pes/commit/6b0b811af9829a99cd5a449bfe81ee37a85211c4), [53333f4](https://github.com/jhoshuac/logo-to-pes/commit/53333f4eee1a924dfcd366e46c2bb577920c0aa1), followed by regression tests and documentation.

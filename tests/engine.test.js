@@ -45,3 +45,6 @@ console.log('Native lettering, applique, splitting and fill checks passed');
 
 const outside=E.pathObject([[[0,0],[0,10]]],0x123456);outside.offset=[100,0];ok(E.splitStitchedDesign(outside,0,80,36)===null,'outside field rejected');
 const mapTest=E.digitize({...params,coverage:true});ok(mapTest.coverage.map.length===mapTest.coverage.w*mapTest.coverage.h,'heat map dimensions');
+
+// Narrow columns: preserve the old behavior unless fine satin is enabled.
+for(const width of [.4,.8,1.2]){const W=160,H=50,mmpx=.1,labels=new Int16Array(W*H).fill(-1);for(let y=15;y<15+Math.round(width/mmpx);y++)for(let x=10;x<150;x++)labels[y*W+x]=0;const params={W,H,mmpx,labels,colors:[{rgb:[0,0,0],thread:0,stitch:true}],order:[0],angle:45,satinMax:1.5,density:.35,satinSpacing:.35,pull:.1,fillPull:.1,underlay:'light',fine:true};const r=E.digitize({...params,fineSatin:true});assert.ok(r.cmds.some(c=>c[2]===E.STITCH&&c[3]==='satin'),'fine satin '+width);assert.ok(E.inspectDesign(r,60,20).ok);if(width===.4)assert.ok(!E.digitize(params).cmds.some(c=>c[2]===E.STITCH&&c[3]==='satin'));}
