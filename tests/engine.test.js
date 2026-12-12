@@ -24,3 +24,15 @@ ok(bean.stitches>normal.stitches,'triple running adds stitches');
 ok(E.inspectDesign(bean,100,100).ok,'triple running export valid');
 ok(E.readPES(E.writePES(bean.cmds,bean.threads,'BEAN')).stitches>0,'triple PES round trip');
 console.log('All embroidery regression checks passed');
+
+const close=[0x123456,0x123457]; const colored=[[0,0,E.JUMP],[0,0,E.STITCH],[20,0,E.STITCH],[20,0,E.COLOR_CHANGE],[20,10,E.JUMP],[20,10,E.STITCH],[30,10,E.STITCH],[30,10,E.END]];
+ok(E.inspectDesign({cmds:colored,threads:close},100,100).ok,'two color blocks');
+const decoded=E.readPES(E.writePES(colored,close,'COLORS'));
+assert.deepEqual(decoded.threads.map(c=>E.brotherName(c)),E.exportThreadNames(close));
+const cv=E.digitize({...params,coverage:true});ok(cv.coverage.total>0,'coverage measured');
+const rgba=new Uint8ClampedArray(80*80*4);
+for(let y=0;y<80;y++)for(let x=0;x<80;x++){const p=(y*80+x)*4; const color=x>=35&&x<39&&y>=35&&y<39?[248,220,135]:[240,170,20];rgba.set([...color,255],p);}
+const pal=[[240,170,20],[248,220,135],[255,255,255]];
+const pin=E._int.labelImage(rgba,80,80,.1,pal,0,null,{pinned:[false,true,false],fabric:[false,false,true]});
+ok(pin[36*80+36]===1,'explicitly picked highlight survives cleanup');
+console.log('Palette, coverage and pinned color checks passed');

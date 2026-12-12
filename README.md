@@ -87,3 +87,7 @@ While **Watch it sew** plays, the line under the preview also says which type is
 - Ambas páginas ofrecen puntada triple en líneas finas. El editor permite elegir el ángulo del relleno y conservar colores pequeños. En la página de imágenes, los ajustes de cada color permiten elegir relleno o puntada triple y el ángulo. Abre la imagen original y toca un color faltante para añadirlo a la paleta.
 
 Run the regression tests with `node tests/engine.test.js` and rebuild with `python3 src/build.py`.
+
+Both pages default to the Brother SE625 profile; larger hoops require selecting Other machine. Use Print actual-size template and verify the 50 mm scale on the paper. For a design on the image page, the coverage estimate compares visible stitches to the processed color mask (not the untouched source); it is a heuristic, not a physical sew-out. Explicitly sampled colors are protected from fringe removal, though very small details may still be unsewable.
+
+Ambas páginas usan la Brother SE625 por defecto. Para bastidores más grandes selecciona Otra máquina. Imprime la plantilla a tamaño real y verifica la escala de 50 mm. La cobertura estimada compara las puntadas visibles con la máscara de colores procesada; no sustituye una prueba de bordado real.

@@ -45,5 +45,5 @@ Features found in embroidery programs (Brother PE-Design, Hatch, Embrilliance, I
 
 - Verify the actual SA434 model, mounting spacing and alignment on scrap fabric before claiming physical compatibility.
 - Validate original rooster and Taco Arcade images; these fixtures are not in the repository.
-- Region-level stitch settings, full color-mode presets, manual stitch editing, editable project format, SVG, native embroidery lettering, appliqué, print template, offline fonts and a full coverage heatmap remain open.
+- Region-level stitch settings, full color-mode presets, manual stitch editing, editable project format, SVG, native embroidery lettering, appliqué, offline fonts and a full original-image coverage heatmap remain open.
 - Improve handling of custom thread charts in imported newer PES files and support splitting imported stitches across hoop positions.

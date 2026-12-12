@@ -353,6 +353,8 @@ details summary { cursor: pointer; font-weight: 700; }
         </div>
         <div class="field">
           <label for="hoop" data-t="hoop">Hoop</label>
+          <label for="machine" id="machineLabel">Embroidery machine</label>
+          <select id="machine"><option value="se625">Brother SE625 · 4 × 4 in</option><option value="other" id="otherMachine">Other machine</option></select>
           <select id="hoop">
             <option value="100x100" data-t="hoop4">4 × 4 in (100 × 100 mm), fits the SE625</option>
             <option value="100x172" data-t="hoopMulti">4 × 6¾ in multi-position (SA434), fits the SE625, sewn in parts</option>
@@ -449,7 +451,8 @@ details summary { cursor: pointer; font-weight: 700; }
             <span class="hint" data-t="orderTitle">Thread order on the machine:</span>
             <div class="order" id="order"></div>
           </div>
-          <div id="qualityReport" hidden role="status" style="padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:13px;line-height:1.5"></div>
+          <button type="button" class="btn" id="printTemplate" disabled>Print actual-size template</button>
+        <div id="qualityReport" hidden role="status" style="padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:13px;line-height:1.5"></div>
         <button class="btn primary" id="download" type="button" disabled data-t="download">Download .pes</button>
           <p class="msg" id="dlmsg" role="status"></p>
         </div>
@@ -1868,7 +1871,7 @@ function makeStitches() {
   const counts = colorCounts();
   const minPx = ($('preserveSmall').checked ? 0.15 : 1.0) * PXMM * PXMM;                  // ignore colours covering under ~1 mm²
   let colors = [...counts.entries()].filter(([, n]) => n >= minPx).map(([c]) => c);
-  if (!colors.length && !st.layers.length) { setStatus('bad', t('empty')); return; }
+  if (!colors.length && !st.layers.length) { st.result=null; st.parts=null; $('download').disabled=true; $('qualityReport').hidden=true; setStatus('bad', t('empty')); return; }
   if (!colors.length) { st.jobId++; finishResult(null); return; }
   // keep the user's order where possible, otherwise solid areas before thin lines (outlines
   // are sewn last, on top), and bigger areas first among equals
@@ -1952,6 +1955,7 @@ function drawExportOK() { const [w,h,sep] = HOOPS[st.hoop]; return showQuality(s
 function setStatus(kind, text) { const s = $('status'); s.className = 'chip ' + kind; s.textContent = text; }
 function markStale() {
   if (st.busy) st.jobId++;
+  $('printTemplate').disabled=true;
   if (st.result) { setStatus('idle', t('stale')); $('results').classList.add('stale'); $('download').disabled = true; }
   if (st.view === 'stitch') setView('draw');
 }
@@ -1960,7 +1964,7 @@ function renderResults() {
   const r = st.result;
   const nf = (v, d) => v.toLocaleString(lang === 'es' ? 'es-CO' : 'en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   $('results').classList.toggle('stale', st.stale);
-  $('download').disabled = st.stale || !r || !r.cmds.length || !drawExportOK();
+  const valid=drawExportOK(); $('download').disabled=st.stale||!valid; $('printTemplate').disabled=st.stale||!valid;
   if (!r || !r.cmds.length) return;
   $('r-size').textContent = `${nf(r.height, 1)} × ${nf(r.width, 1)}`;
   $('r-st').textContent = nf(r.stitches);
@@ -2258,21 +2262,24 @@ function showQuality(result, hw, hh, multi) {
   const el = $('qualityReport');
   el.replaceChildren();
   el.hidden = !result;
-  if (!result) return false;
+  if (!result) { $('printTemplate').disabled=true; return false; }
   const q = Emb.inspectDesign(result, hw, multi ? 100 : hh);
   const add = (value, bold) => { const p = document.createElement(bold ? 'strong' : 'div'); p.textContent = value; el.appendChild(p); };
   add(qt('inspect'), true);
   if (q.ok) add('✓ ' + qt('pass'));
   else q.errors.forEach(k => add('✕ ' + qt(k)));
   q.warnings.forEach(k => add('⚠ ' + qt(k)));
+  if (result.coverage && result.coverage.total) { const c=result.coverage; const miss=(100*(c.miss+c.wrong)/c.total).toFixed(1); add((lang==='es'?'Cobertura aproximada: área sin puntada del color previsto ':'Approximate coverage: area without expected stitch color ')+miss+'%'); }
   add(qt('thread') + ': ' + (q.threadMM / 1000).toFixed(2) + ' m');
   const parts = result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
   parts.forEach((p, n) => {
     if (p.threads && p.threads.length) add(qt('colors') + (parts.length > 1 ? ' ' + (n+1) : '') + ': ' + Emb.exportThreadNames(p.threads).join(' → '));
   });
+  $('printTemplate').disabled=!q.ok;
   return q.ok;
 }
 function applyLang() {
+  $('machineLabel').textContent=lang==='es'?'Máquina de bordado':'Embroidery machine'; $('otherMachine').textContent=lang==='es'?'Otra máquina':'Other machine'; $('printTemplate').textContent=lang==='es'?'Imprimir plantilla a tamaño real':'Print actual-size template';
   $('beanLabel').textContent = qt('bean');
   $('drawAngleLabel').textContent = qt('angleDraw'); $('preserveLabel').textContent = qt('preserve');
   document.documentElement.lang = lang;
@@ -2434,7 +2441,7 @@ function takeHandoff() {
   let h = null;
   try { h = JSON.parse(sessionStorage.getItem('pes-handoff') || 'null'); sessionStorage.removeItem('pes-handoff'); } catch (e) { h = null; }
   if (!h || !h.png) return;
-  if (HOOPS[h.hoop]) { $('hoop').value = h.hoop; setHoop(h.hoop, false); }
+  if (HOOPS[h.hoop]) { if(['130x180','160x260'].includes(h.hoop)){ $('machine').value='other';updateMachineOptions(); } $('hoop').value = h.hoop; setHoop(h.hoop, false); }
   if (h.fabric) { st.fabric = h.fabric; $('fabric').value = h.fabric; stage.style.background = h.fabric; }
   if (h.fabricKey && Emb.FABRICS[h.fabricKey]) { $('fabricType').value = h.fabricKey; applyFabric(h.fabricKey, false); }
   if (h.lines) { st.lines = h.lines; $('density').value = h.lines; showDensity(); }
@@ -2445,6 +2452,44 @@ function takeHandoff() {
   im.src = h.png;
 }
 
+function updateMachineOptions() {
+  const isSE=$('machine').value==='se625';
+  for(const op of $('hoop').options) if(['130x180','160x260'].includes(op.value)) op.disabled=isSE;
+  if(isSE && ['130x180','160x260'].includes($('hoop').value)) { $('hoop').value='100x100'; $('hoop').onchange({target:$('hoop')}); }
+}
+$('machine').onchange=updateMachineOptions;
+updateMachineOptions();
+function printDesign(result) {
+  if(!result || !result.cmds.length)return;
+  const pop=window.open('','_blank','popup,width=800,height=850');
+  if(!pop){window.print();return;}
+  const doc=pop.document;doc.title=lang==='es'?'Plantilla de bordado':'Embroidery template';
+  const style=doc.createElement('style');style.textContent='@page{margin:10mm} body{font:12pt system-ui;margin:0} h1{font-size:16pt} p{font-size:10pt} svg{display:block;max-width:none} @media print{button{display:none}}';doc.head.appendChild(style);
+  const title=doc.createElement('h1');title.textContent=doc.title;doc.body.appendChild(title);
+  const note=doc.createElement('p');note.textContent=lang==='es'?'Imprime al 100%, sin ajustar a página. Comprueba que la línea de escala mida 50 mm.':'Print at 100% / actual size, not fit to page. Verify that the scale line measures 50 mm.';doc.body.appendChild(note);
+  const ns='http://www.w3.org/2000/svg', create=(tag,attrs)=>{const n=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
+  const w=Math.max(1,result.width), h=Math.max(1,result.height), pad=5;
+  const svg=create('svg',{width:(Math.max(60,w)+2*pad)+'mm',height:(h+25)+'mm',viewBox:[-pad,-pad,Math.max(60,w)+2*pad,h+25].join(' ')});
+  svg.append(create('rect',{x:0,y:0,width:w,height:h,fill:'none',stroke:'#777','stroke-width':.2,'stroke-dasharray':'1 1'}));
+  let last=null,ci=0,commands=[],stroke=null;
+  const flush=()=>{if(commands.length)svg.append(create('path',{d:commands.join(' '),fill:'none',stroke:stroke||'#111','stroke-width':.25,'stroke-linecap':'round'}));commands=[];};
+  for(const c of result.cmds){
+    const x=c[0]/10,y=c[1]/10;
+    if(c[2]===Emb.COLOR_CHANGE){flush();ci++;continue;}
+    if(c[2]===Emb.JUMP){last=[x,y];continue;}
+    if(c[2]!==Emb.STITCH)continue;
+    if(last && !['underlay','tie','travel','basting'].includes(c[3])){stroke='#'+(result.threads[ci]??0).toString(16).padStart(6,'0');commands.push('M'+last.join(' ')+'L'+x+' '+y);}
+    last=[x,y];
+  }
+  flush();
+  svg.append(create('path',{d:'M'+(w/2-3)+' '+h/2+'h6 M'+w/2+' '+(h/2-3)+'v6 M0 '+(h+7)+'h50 M0 '+(h+5)+'v4 M50 '+(h+5)+'v4',stroke:'#000','stroke-width':.25,fill:'none'}));
+  const scale=create('text',{x:25,y:h+13,'text-anchor':'middle','font-size':3.5});scale.textContent='50 mm';svg.append(scale);
+  doc.body.appendChild(svg);
+  const info=doc.createElement('p');info.textContent=w.toFixed(1)+' × '+h.toFixed(1)+' mm';doc.body.appendChild(info);
+  const btn=doc.createElement('button');btn.textContent=lang==='es'?'Imprimir':'Print';btn.onclick=()=>pop.print();doc.body.appendChild(btn);
+}
+
+$('printTemplate').onclick=()=>{if(!st.stale && !st.busy && drawExportOK())printDesign(st.result);};
 /* ---------------- start */
 setHoop('100x100', false);
 $('fabricType').value = 'cotton'; $('basting').checked = false; $('satinOn').checked = true; $('font').value = 'block'; $('curve').value = st.curve;
