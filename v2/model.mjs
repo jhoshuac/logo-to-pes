@@ -1,5 +1,7 @@
 // Version 2: project geometry is in millimetres, independent of generated stitches.
 export const MACHINE={id:'brother-se625',width:100,height:100};
+export const HOOPS={'100x100':{width:100,height:100},'60x20':{width:60,height:20}};
+export function hoopField(project){const h=HOOPS[project?.hoop||'100x100'];if(!h)throw Error('hoop');return {...h,x:(100-h.width)/2,y:(100-h.height)/2};}
 export const LIMITS={objects:200,points:100000,commands:300000,pixels:1000000,bytes:24*1024*1024};
 export const clone=x=>JSON.parse(JSON.stringify(x));
 export const MODES=['auto','fill','satin','running','bean'],PATTERNS=['normal','brick','diamond','crosshatch','contour','radial','spiral','motif','gradient'],UNDERLAYS=['light','normal','heavy'];
@@ -8,13 +10,14 @@ const int=(v,a,b)=>Number.isInteger(v)&&num(v,a,b);
 const check=(ok,code)=>{if(!ok)throw Error(code);};
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(v=>num(v,-300,300));
-export const newProject=()=>({version:2,machine:MACHINE.id,name:'Untitled',fabric:'cotton',objects:[]});
+export const newProject=()=>({version:2,machine:MACHINE.id,hoop:'100x100',name:'Untitled',fabric:'cotton',objects:[]});
 export const defaults=()=>({mode:'auto',spacing:.35,angle:45,pull:.18,underlay:'normal',pattern:'normal'});
 export function makeObject(kind,geometry,opt={}){
  return {id:opt.id||crypto.randomUUID(),name:opt.name||kind,kind,geometry,color:opt.color??0x172554,visible:true,transform:{x:0,y:0,rotation:0,scale:1,...opt.transform},settings:{...defaults(),...opt.settings}};
 }
 export function validateProject(p){
  check(p&&p.version===2&&p.machine===MACHINE.id&&str(p.name,100)&&['cotton','denim','polo','tshirt','towel','fleece'].includes(p.fabric),'project');
+ check(p.hoop===undefined||Object.hasOwn(HOOPS,p.hoop),'hoop');
  check(Array.isArray(p.objects)&&p.objects.length<=LIMITS.objects,'objects');
  const ids=new Set();let pts=0,cmd=0,pix=0;
  for(const o of p.objects){
@@ -23,6 +26,7 @@ export function validateProject(p){
   const t=o.transform,s=o.settings,g=o.geometry;
   check(t&&num(t.x,-300,300)&&num(t.y,-300,300)&&num(t.rotation,-360,360)&&num(t.scale,.1,4),'transform');
   check(s&&MODES.includes(s.mode)&&PATTERNS.includes(s.pattern)&&UNDERLAYS.includes(s.underlay)&&num(s.spacing,.25,.65)&&num(s.angle,0,179)&&num(s.pull,0,.8),'settings');
+  check(s.satinMax===undefined||num(s.satinMax,.5,7),'satin-width');check(s.fineSatin===undefined||typeof s.fineSatin==='boolean','fine-satin');
   check(s.preserveLines===undefined||typeof s.preserveLines==='boolean','preserve-lines');
   check(g&&typeof g==='object','geometry');
   if(['shape','path','satin','appliqueShape'].includes(o.kind)){

@@ -1,4 +1,4 @@
-import {clone,makeObject,decodeMask,encodeMask,rectangle,validateProject} from './model.mjs';
+import {hoopField,clone,makeObject,decodeMask,encodeMask,rectangle,validateProject} from './model.mjs';
 import {bounds} from './object-ops.mjs';
 import {outlines} from './geometry.mjs';
 import {traceMask} from './professional.mjs';
@@ -27,7 +27,7 @@ export function regionStats(o){
  return {area:area*o.transform.scale**2,long:long*o.transform.scale,short:short*o.transform.scale,angle:((axis+90)%180+180)%180};
 }
 export function smartSettings(project,level='balanced'){
- const p=clone(project),f=FABRIC_GUIDE[p.fabric];for(const o of p.objects){if(!filled(o))continue;const a=regionStats(o);if(!a)continue;const s=o.settings;s.angle=Math.round(a.angle)%180;s.spacing=clamp(f.spacing+(level==='economy'?.09:level==='detail'?-.05:0)+(a.area>400?.025:0),.30,.60);s.pull=f.pull;s.underlay=a.short<1.4?'light':f.underlay;const width=o.kind==='mask'?localWidth(decodeMask(o.geometry),o.geometry.w,o.geometry.h,o.geometry.mmPerPixel)*o.transform.scale:a.short;s.mode=s.preserveLines||width<2.5||a.short<5||a.area<14?'auto':'fill';if(width<.65&&a.short<.65)s.mode='bean';if(s.preserveLines)s.underlay='light';}
+ const p=clone(project),f=FABRIC_GUIDE[p.fabric];for(const o of p.objects){if(!filled(o))continue;const a=regionStats(o);if(!a)continue;const s=o.settings;s.angle=Math.round(a.angle)%180;s.spacing=clamp(f.spacing+(level==='economy'?.09:level==='detail'?-.05:0)+(a.area>400?.025:0),.30,.60);s.pull=f.pull;s.underlay=a.short<1.4?'light':f.underlay;const width=o.kind==='mask'?localWidth(decodeMask(o.geometry),o.geometry.w,o.geometry.h,o.geometry.mmPerPixel)*o.transform.scale:a.short;s.mode=s.preserveLines||width<2.5||a.short<5||a.area<14?'auto':'fill';if(width<.65&&a.short<.65&&!s.fineSatin)s.mode='bean';if(s.preserveLines)s.underlay='light';}
  return validateProject(p);
 }
 // Safe precedence: do not reorder overlapping objects or cross explicit stops.
@@ -43,7 +43,7 @@ export function variant(project,level){
  let p=smartSettings(project,level);if(level==='economy'){const palette=[];for(const o of p.objects){if(!filled(o))continue;const nearest=palette.find(c=>colorDistance(c,o.color)<38);if(nearest!==undefined)o.color=nearest;else palette.push(o.color);}p=routeObjects(p);}return p;
 }
 export function fitProject(project,margin=3){
- const p=clone(project),a=p.objects.filter(o=>o.visible);if(!a.length)return p;const boxes=a.map(bounds),x0=Math.min(...boxes.map(b=>b.x0)),x1=Math.max(...boxes.map(b=>b.x1)),y0=Math.min(...boxes.map(b=>b.y0)),y1=Math.max(...boxes.map(b=>b.y1));const f=Math.min(1,(100-2*margin)/Math.max(.01,x1-x0),(100-2*margin)/Math.max(.01,y1-y0));
+ const p=clone(project),a=p.objects.filter(o=>o.visible);if(!a.length)return p;const boxes=a.map(bounds),x0=Math.min(...boxes.map(b=>b.x0)),x1=Math.max(...boxes.map(b=>b.x1)),y0=Math.min(...boxes.map(b=>b.y0)),y1=Math.max(...boxes.map(b=>b.y1));const field=hoopField(p),m=Math.min(margin,field.height/5),f=Math.min(1,(field.width-2*m)/Math.max(.01,x1-x0),(field.height-2*m)/Math.max(.01,y1-y0));
  for(const o of a){o.transform.x=50+(o.transform.x-(x0+x1)/2)*f;o.transform.y=50+(o.transform.y-(y0+y1)/2)*f;o.transform.scale*=f;}return validateProject(p);
 }
 export function correction(project,kind){const p=clone(project);if(kind==='fit')return fitProject(p);if(kind==='route')return routeObjects(p);if(kind==='density'){for(const o of p.objects)if(filled(o))o.settings.spacing=clamp(o.settings.spacing+.05,.25,.65);}else if(kind==='gaps'){for(const o of p.objects)if(filled(o))o.settings.pull=clamp(o.settings.pull+.05,0,.8);}else if(kind==='smart')return smartSettings(p);else throw Error('correction');return validateProject(p);}
