@@ -41,3 +41,16 @@ test('unsafe SVG rejected and simple SVG geometry imports',async({page})=>{
  await expect(page.locator('#layers button')).toHaveCount(1);await page.locator('#compile').click();
  await expect(page.locator('#export')).toBeEnabled({timeout:30000});
 });
+
+test('guided satin and persistent needle editing',async({page})=>{
+ await page.goto('/v2/');await page.locator('#guided').click();const cv=page.locator('#canvas'),r=await cv.boundingBox();
+ const point=async(x,y)=>cv.click({position:{x:r.width*x/100,y:r.height*y/100}});
+ await point(20,20);await point(40,20);await page.locator('#finishPath').click();await point(20,24);await point(40,25);await page.locator('#finishPath').click();
+ await expect(page.locator('#layers button')).toHaveCount(1);await page.locator('#compile').click();await expect(page.locator('#export')).toBeEnabled({timeout:30000});
+ await page.locator('#freeze').click();await expect(page.locator('#needlePanel')).toBeVisible();await expect(page.locator('#export')).toBeDisabled();
+ await page.locator('#compile').click();await expect(page.locator('#export')).toBeEnabled({timeout:30000});
+});
+test('filled SVG shape and editable applique',async({page})=>{
+ await page.goto('/v2/');await page.locator('#svgFile').setInputFiles({name:'shape.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="35" height="30" fill="#e0a020"/></svg>')});
+ await expect(page.locator('#layers button')).toHaveCount(1);page.once('dialog',d=>d.accept('2'));await page.locator('#asApplique').click();await page.locator('#compile').click();await expect(page.locator('#export')).toBeEnabled({timeout:30000});
+});

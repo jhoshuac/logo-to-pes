@@ -103,3 +103,7 @@ En Dibujar a PES abre Estudio de bordado avanzado. Guarda o abre archivos .embpr
 A separate object-based workspace is available in this development branch at `/v2/`. It does not replace the existing converter or drawing editor. Serve the repository locally with `python3 -m http.server 8765` and open http://localhost:8765/v2/. See [architecture and tests](v2/ARCHITECTURE.md). The V2 workspace defaults to Brother SE625 (100 × 100 mm), and all artwork stays on the device. Project files are explicitly saved and reopened; every new visit is blank. This is not yet a physically verified production release.
 
 El estudio V2 se abre en `/v2/` en esta rama de desarrollo. No reemplaza el convertidor ni el editor clásico. Los proyectos se guardan y abren manualmente; cada visita comienza en blanco. Solo se admite el campo de 100 × 100 mm de la Brother SE625. Falta validar el bordado real.
+
+### Professional tools (V2)
+
+Use the guided satin and Bézier tools to draw paths, trace a bitmap mask to vector contours, convert a shape to appliqué, or freeze a compiled object to persistently editable needle points. New fill patterns, region import, accented curved lettering, 3D thread geometry preview and production worksheets are available. Digital checks do not replace physical sew-outs.
