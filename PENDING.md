@@ -47,3 +47,7 @@ Features found in embroidery programs (Brother PE-Design, Hatch, Embrilliance, I
 - Validate original rooster and Taco Arcade images; these fixtures are not in the repository.
 - Region-level stitch settings, full color-mode presets, manual stitch editing, editable project format, SVG, native embroidery lettering, appliqué, offline fonts and a full original-image coverage heatmap remain open.
 - Improve handling of custom thread charts in imported newer PES files and support splitting imported stitches across hoop positions.
+
+## Advanced studio implementation status
+
+Implemented initial versions: independent raster-source stitch layers, project save/open, native stroke lettering, rectangular appliqué, SVG outline import, final needle editing, decorative fill offsets, original-image classified coverage heatmap, thread shading and experimental imported stitch splitting. Remaining refinements: arbitrary-shape appliqué, true 3D thread geometry/lighting, complete vector fill and subpath handling, more native embroidery alphabets with accents/lowercase, full original-color fidelity analysis, persistent needle edits in projects, browser automation and physical tests. Do not claim these initial versions are production-verified.

@@ -833,7 +833,7 @@ function simplifyDP(pts, tol) {
   return pts.filter((_, i) => keep[i]);
 }
 
-function tatami(mask, W, H, comp, mmpx, angleDeg, spacingMM, stitchMM, cur, grid, visible, pullMM) {
+function tatami(mask, W, H, comp, mmpx, angleDeg, spacingMM, stitchMM, cur, grid, visible, pullMM, pattern) {
   const out = [];
   const a = angleDeg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
   const corners = [[comp.minx, comp.miny], [comp.maxx + 1, comp.miny], [comp.minx, comp.maxy + 1], [comp.maxx + 1, comp.maxy + 1]];
@@ -882,7 +882,7 @@ function tatami(mask, W, H, comp, mmpx, angleDeg, spacingMM, stitchMM, cur, grid
   function rowPts(r, a0, b0, ltr) {
     a0 -= ext; b0 += ext;
     const t = rows[r].t;
-    const off = (r % 3) / 3 * L;
+    const off = (pattern === 'brick' ? (r%2)/2 : pattern === 'diamond' ? (1-Math.abs((r%8)-4)/4) : (r%3)/3) * L;
     const xs = [a0];
     let x = Math.floor((a0 - off) / L) * L + off;
     while (x < b0) { if (x > a0 + endGap && x < b0 - endGap) xs.push(x); x += L; }
@@ -1022,7 +1022,7 @@ function fillLocal(cm, W, H, comp, mmpx, opt, cur, lm) {
     if (r.seq.length) cur = r.cur;
   }
   // 3. top fill
-  const r = tatami(cm, W, H, comp, mmpx, opt.angle, opt.density, opt.stitchLen, cur, grid, true, opt.pullMM);
+  const r = tatami(cm, W, H, comp, mmpx, opt.angle, opt.density, opt.stitchLen, cur, grid, true, opt.pullMM, opt.pattern);
   for (const it of r.seq) { it[1] = it[1].slice(); it[1].k = 'fill'; seq.push(it); }
   return { seq, cur: r.seq.length ? r.cur : cur };
 }
@@ -1946,7 +1946,7 @@ function digitize(p, progress) {
     } else R = or(M, and(dilate(M, W, H, 0.25 / mmpx), later));
     const D = distIn(R, W, H);
     const choice = p.colors[j];
-    const satinMax = choice.mode === 'fill' ? 0 : p.satinMax;
+    const satinMax = choice.mode === 'fill' ? 0 : choice.mode === 'satin' ? 7 : p.satinMax;
     const half = satinMax / 2 / mmpx;
     const thick = openMask(R, W, H, half, D);
     // the fill's shape comes from rounding the colour off at the satin width, which also
@@ -1973,7 +1973,7 @@ function digitize(p, progress) {
     b.travel = { mask: tm, W, H, mmpx };
     let st0 = b.cmds.length;
     if (nCount) {
-      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
+      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: choice.underlay || p.underlay || 'normal' });
       const r = orderNetworks(blocks, cur);
       for (const s of r.seqs) b.points(s);
       if (r.seqs.length) cur = b.cur;
@@ -2021,7 +2021,7 @@ function digitize(p, progress) {
     while (left.length) {
       left.sort((c1, c2) => boxDist(c1, cur, mmpx) - boxDist(c2, cur, mmpx));
       const c = left.shift();
-      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: Number.isFinite(choice.angle) ? choice.angle : p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
+      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: Number.isFinite(choice.angle) ? choice.angle : p.angle, density: Number.isFinite(choice.density) ? choice.density : p.density, stitchLen: 3.5, pattern: choice.pattern || p.pattern, underlay: choice.underlay || p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
       b.seq(r.seq);
       cur = b.cur || cur;
     }
@@ -2059,7 +2059,13 @@ function digitize(p, progress) {
   const res = finish(b, threads, summary);
   res.colorsUsed = used;
   res.basting = basted;
-  if (p.coverage && !p.split && !p.marks) res.coverage=coverageEstimate(res,labels,W,H,mmpx,stitched);
+  if (p.coverage && !p.split && !p.marks) {
+ res.coverage=coverageEstimate(res,labels,W,H,mmpx,stitched);
+ if(p.rgba && p.colors.every(c=>Array.isArray(c.rgb))) {
+ const reference=new Int16Array(N).fill(-1);
+ for(let k=0;k<N;k++){if(p.rgba[k*4+3]<128)continue;let best=-1,bd=Infinity;for(let j=0;j<p.colors.length;j++){const c=p.colors[j].rgb,ds=(p.rgba[k*4]-c[0])**2+(p.rgba[k*4+1]-c[1])**2+(p.rgba[k*4+2]-c[2])**2;if(ds<bd){bd=ds;best=j;}}reference[k]=best;}
+ applyRemovals(reference,W,H,{removeEdge:!!p.removeEdge,seeds:p.removeSeeds||[]});res.originalCoverage=coverageEstimate(res,reference,W,H,mmpx,stitched);
+ }} 
   return res;
 }
 /* A design taller than the 4x4 field, split for a multi-position hoop (Brother SA434:
@@ -2248,10 +2254,10 @@ function exportThreadNames(threads) { return pecThreadIndices(threads).map(i => 
 function inspectDesign(result, width, height) {
   const errors = new Set(), warnings = new Set();
   let stitches = 0, threadMM = 0, short = 0, jumps = 0;
-  const parts = result && result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  const parts = result && result.parts && result.parts.length ? result.parts.map(p => p.res || p) : [result];
   for (const part of parts) {
     if (!part || part.error || !part.cmds || !part.cmds.some(c => c[2] === STITCH)) { errors.add('empty'); continue; }
-    const maxW = parts.length > 1 ? 100 : width, maxH = parts.length > 1 ? 100 : height;
+    const split=!!(result.parts&&result.parts.length); const maxW = split ? 100 : width, maxH = split ? 100 : height;
     const ext = bounds(part.cmds);
     if (ext[2] - ext[0] > maxW * 10 + 1e-6 || ext[3] - ext[1] > maxH * 10 + 1e-6) errors.add('size');
     if (part.cmds[part.cmds.length-1][2] !== END) errors.add('commands');
@@ -2272,7 +2278,7 @@ function inspectDesign(result, width, height) {
     if (!colorStitches || sections > 65535 || !part.threads || part.threads.length > 255 || part.threads.length !== changes + 1 || part.threads.some(t=>!Number.isInteger(t)||t<0||t>0xffffff)) errors.add('format');
   }
   if (short > 20 && short > stitches * 0.02) warnings.add('short');
-  if (parts.length > 1) warnings.add('multi');
+  if (result && result.parts && result.parts.length) warnings.add('multi');
   return { ok: errors.size === 0, errors: [...errors], warnings: [...warnings], stitches, jumps, threadMM, short };
 }
 
@@ -2595,9 +2601,52 @@ function coverageEstimate(result, labels, W, H, mmpx, stitched) {
     if(expected[k]>=0){total++; if(actual[k]<0)miss++;else if(actual[k]!==expected[k])wrong++;}
     else if(actual[k]>=0)spill++;
   }
-  return {total,miss,wrong,spill};
+  const map=new Uint8Array(w*h); for(let k=0;k<map.length;k++)map[k]=expected[k]>=0?(actual[k]<0?1:actual[k]!==expected[k]?2:0):(actual[k]>=0?3:0);
+  return {total,miss,wrong,spill,map,w,h};
 }
-const Emb = { coverageEstimate, inspectDesign, exportThreadNames, readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { beanLine, thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
+
+function pathObject(paths,color,bean=false){
+  const b=new Builder();for(const p of paths)if(p.length>1)b.points(tagK(bean?beanLine(p,1.6):runLine(p,2),'run'));
+  if(!b.cmds.some(c=>c[2]===STITCH))return null;b.end();return finish(b,[color],[]);
+}
+function appliqueRect(w,h,color,width=2.5){
+ if(![w,h,width].every(Number.isFinite)||w<5||h<5||width<1||width>5||width>=Math.min(w,h)/2)throw Error('applique-size');
+ const b=new Builder(),ring=[[0,0],[w,0],[w,h],[0,h],[0,0]];
+ b.points(tagK(runPath(ring,2.5),'basting'));b.colorChange();b.points(tagK(runPath(ring,1.8),'run'));b.colorChange();
+ const a=width/2,outer=[[-a,-a],[w+a,-a],[w+a,h+a],[-a,h+a]],inner=[[a,a],[w-a,a],[w-a,h-a],[a,h-a]],pts=[];
+ for(let k=0;k<4;k++){const j=(k+1)%4,n=Math.ceil(hyp(outer[k],outer[j])/.4);for(let t=0;t<n;t++){const f=t/n,g=(t+.5)/n;pts.push([outer[k][0]+(outer[j][0]-outer[k][0])*f,outer[k][1]+(outer[j][1]-outer[k][1])*f],[inner[k][0]+(inner[j][0]-inner[k][0])*g,inner[k][1]+(inner[j][1]-inner[k][1])*g]);}}
+ pts.push(outer[0]);b.points(tagK(pts,'satin'));b.end();return finish(b,[0x808080,0x808080,color],[]);
+}
+const STROKE_GLYPHS={
+ A:'06 20 46/14 34',B:'06 00 30 41 32 02/32 43 45 36 06',C:'40 10 00 06 16 46',D:'06 00 30 41 45 36 06',E:'40 00 06 46/03 33',F:'06 00 40/03 33',G:'40 10 00 06 46 43 23',H:'00 06/40 46/03 43',I:'00 40/20 26/06 46',J:'40 45 36 16 05',K:'00 06/40 03 46',L:'00 06 46',M:'06 00 23 40 46',N:'06 00 46 40',O:'10 30 41 45 36 16 05 01 10',P:'06 00 30 41 42 33 03',Q:'10 30 41 45 36 16 05 01 10/34 46',R:'06 00 30 41 42 33 03/23 46',S:'40 10 01 12 33 44 45 36 06',T:'00 40/20 26',U:'00 05 16 36 45 40',V:'00 26 40',W:'00 16 23 36 40',X:'00 46/40 06',Y:'00 23 40/23 26',Z:'00 40 06 46',
+ '0':'10 30 41 45 36 16 05 01 10','1':'10 20 26/06 46','2':'01 10 30 41 42 06 46','3':'00 40 23 43 45 36 06','4':'30 04 44/30 36','5':'40 00 03 33 44 45 36 06','6':'40 10 01 05 16 36 45 44 33 03','7':'00 40 16','8':'10 30 41 42 33 13 02 01 10/13 04 05 16 36 45 44 33','9':'43 13 02 01 10 30 41 45 36 06','-':'13 33','.':'25 26','!':'20 24/25 26','?':'01 10 30 41 23 24/25 26'
+};
+function nativeLettering(str,height,color,style='bean'){
+ if(!Number.isFinite(height)||height<3||height>40||str.length>60)throw Error('lettering-size');
+ const paths=[],sc=height/6;let x=0;
+ for(const ch of str.toUpperCase()){if(ch===' '){x+=3*sc;continue;}const g=STROKE_GLYPHS[ch];if(!g)throw Error('lettering-character');
+ for(const path of g.split('/'))paths.push(path.split(' ').map(p=>{const y=+p[1];return [x+(+p[0]+(style==='italic'?(6-y)*.24:0))*sc,y*sc];}));x+=5*sc;}
+ return pathObject(paths,color,style!=='single');
+}
+// Clip stitch segments to disjoint horizontal bands and add placement marks.
+// Changes the global sewing order. Treat as experimental until physically tested.
+function splitStitchedDesign(result,cx,cy,sep=36){
+ if(!result||!result.cmds||!result.offset)return null;
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ for(const c of result.cmds)if(c[2]===STITCH){const x=c[0]/10+result.offset[0],y=c[1]/10+result.offset[1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+ if(!Number.isFinite(x0)||x0<cx-45||x1>cx+45||y0<cy-sep-45||y1>cy+sep+45)return null;
+ if(y0>=cy-45&&y1<=cy+45)return {parts:null,result};
+ const centers=[cy-sep,cy,cy+sep],band=[cy-sep/2,cy+sep/2],out=[];
+ const clip=(a,b,lo,hi)=>{let t0=0,t1=1,dy=b[1]-a[1];if(Math.abs(dy)<1e-9){if(a[1]<lo||a[1]>=hi)return null;}else{const p=(lo-a[1])/dy,q=(hi-a[1])/dy;t0=Math.max(0,Math.min(p,q));t1=Math.min(1,Math.max(p,q));if(t1-t0<1e-8)return null;}const pt=t=>[a[0]+(b[0]-a[0])*t,a[1]+dy*t];return [pt(t0),pt(t1)];};
+ for(let k=0;k<3;k++){const lo=k===0?-Infinity:band[k-1],hi=k===2?Infinity:band[k],b=new Builder(),threads=[];let last=null,ci=0,active=-1,joined=false;
+ for(const c of result.cmds){const q=[c[0]/10+result.offset[0],c[1]/10+result.offset[1]];if(c[2]===COLOR_CHANGE){ci++;joined=false;last=null;continue;}if(c[2]===JUMP||c[2]===TRIM){last=q;joined=false;continue;}if(c[2]!==STITCH)continue;
+ const pair=last&&clip(last,q,lo,hi);last=q;if(!pair){joined=false;continue;}if(active!==ci){if(threads.length)b.colorChange();threads.push(result.threads[ci]??0);active=ci;joined=false;}if(!joined||!b.cur||hyp(b.cur,pair[0])>.11)b.jump(pair[0]);const end=pair[1];end.k=c[3]||'other';b.stitch(end);joined=true;}
+ if(!b.cmds.some(c=>c[2]===STITCH))continue;b.end();const m=new Builder(),y=centers[k],a=47.5;
+ m.points(tagK(runPath([[cx-a,y-a],[cx-a,y+a]],4),'basting'));m.points(tagK(runPath([[cx+a,y+a],[cx+a,y-a]],4),'basting'));m.colorChange();b.cmds=m.cmds.concat(b.cmds);threads.unshift(0xa8a8a8);
+ const res=finish(b,threads,[]);res.basting=true;if(!inspectDesign(res,100,100).ok)return null;out.push({position:['top','middle','bottom'][k],res});}
+ return out.length?{parts:out,result}:null;
+}
+const Emb = { pathObject, appliqueRect, nativeLettering, splitStitchedDesign, coverageEstimate, inspectDesign, exportThreadNames, readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { beanLine, thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
 if (typeof module !== 'undefined' && module.exports) module.exports = Emb;
 root.Emb = Emb;
 

@@ -36,3 +36,12 @@ const pal=[[240,170,20],[248,220,135],[255,255,255]];
 const pin=E._int.labelImage(rgba,80,80,.1,pal,0,null,{pinned:[false,true,false],fabric:[false,false,true]});
 ok(pin[36*80+36]===1,'explicitly picked highlight survives cleanup');
 console.log('Palette, coverage and pinned color checks passed');
+
+const lettering=E.nativeLettering('RUTH 25',8,0x112233,'bean');ok(lettering.stitches>30&&E.inspectDesign(lettering,100,100).ok,'native lettering');
+const applique=E.appliqueRect(30,20,0x345678,2.5);ok(applique.threads.length===3&&E.inspectDesign(applique,100,100).ok,'three-stage applique');
+const long=E.pathObject([[[0,0],[0,140]]],0x123456);long.offset=[50,16];const split=E.splitStitchedDesign(long,50,86,36);ok(split&&split.parts.length===3&&split.parts.every(p=>E.inspectDesign(p.res,100,100).ok),'three-position splitting');
+const decorated=E.digitize({...params,pattern:'diamond'});ok(decorated.stitches>0&&E.inspectDesign(decorated,100,100).ok,'decorative fill');
+console.log('Native lettering, applique, splitting and fill checks passed');
+
+const outside=E.pathObject([[[0,0],[0,10]]],0x123456);outside.offset=[100,0];ok(E.splitStitchedDesign(outside,0,80,36)===null,'outside field rejected');
+const mapTest=E.digitize({...params,coverage:true});ok(mapTest.coverage.map.length===mapTest.coverage.w*mapTest.coverage.h,'heat map dimensions');

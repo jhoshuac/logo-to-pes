@@ -251,7 +251,7 @@ details summary { cursor: pointer; font-weight: 700; }
         <input type="range" id="simPos" min="0" max="0" value="0" step="1" aria-label="Sewing progress" disabled>
         <select id="simSpeed" aria-label="Speed" disabled></select>
         <button class="btn" type="button" id="simAll" disabled data-t="simAll">Show finished</button>
-        <label class="check typesbox"><input type="checkbox" id="simTypes"> <span data-t="showTypes">Show stitch types</span></label>
+        <label class="check typesbox"><input type="checkbox" id="threadRelief"><span id="threadReliefLabel">Thread relief preview</span></label><label class="check typesbox"><input type="checkbox" id="simTypes"> <span data-t="showTypes">Show stitch types</span></label>
         <p class="siminfo" id="simInfo"></p>
         <div class="typekey" id="typeKey" hidden></div>
       </div>
@@ -438,6 +438,16 @@ details summary { cursor: pointer; font-weight: 700; }
         <label class="radio" for="satinOn"><input type="checkbox" id="satinOn" checked><span data-t="satinOn">Sew narrow parts in satin</span><small data-t="satinOnHint">Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.</small></label>
         <label class="radio" for="basting"><input type="checkbox" id="basting"><span data-t="basting">Basting box</span><small data-t="bastingHint">Sews a box of long stitches first to hold the fabric and stabilizer. Use any thread and pull it out when you're done.</small></label>
         <span class="chip idle" id="status" role="status"></span>
+        <details id="studioTools" style="border:1px solid var(--line);padding:10px;border-radius:10px"><summary data-studio="studio">Advanced embroidery studio</summary><div style="display:grid;gap:8px;margin-top:10px">
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" id="saveProject" data-studio="save">Save editable project</button><button type="button" class="btn" id="loadProject" data-studio="load">Open project</button></div><input id="projectFile" type="file" accept=".embproj,.json" hidden>
+<strong data-studio="object">Independent embroidery object — select an area first</strong><select id="objMode"><option value="auto" data-studio="auto">Automatic</option><option value="fill" data-studio="fill">Fill</option><option value="satin" data-studio="satin">Satin where possible</option><option value="bean" data-studio="bean">Triple running on fine lines</option></select><select id="objPattern"><option value="normal" data-studio="normal">Tatami</option><option value="brick" data-studio="brick">Brick</option><option value="diamond" data-studio="diamond">Diamond</option></select><label><span data-studio="angle">Angle</span><input id="objAngle" type="number" min="0" max="179" value="45" step="5"></label><label><span data-studio="spacing">Spacing (mm)</span><input id="objDensity" type="number" min="0.25" max="0.55" value="0.35" step="0.05"></label><label><span data-studio="underlay">Underlay</span><select id="objUnderlay"><option value="normal" data-studio="standard">Normal</option><option value="light" data-studio="light">Light</option><option value="heavy" data-studio="heavy">Heavy</option></select></label><button type="button" class="btn" id="makeObject" data-studio="create">Create object</button>
+<strong data-studio="objects">Embroidery layers / sewing order</strong><select id="objectList"></select><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" id="updateObject" data-studio="update">Apply settings</button><button type="button" class="btn" id="objectUp" data-studio="up">Earlier</button><button type="button" class="btn" id="objectDown" data-studio="down">Later</button><button type="button" class="btn" id="objectRemove" data-studio="remove">Remove</button></div>
+<strong data-studio="lettering">Native stitch lettering (A–Z, 0–9)</strong><input id="nativeText" maxlength="60" placeholder="NAME"><label><span data-studio="height">Height (mm)</span><input id="nativeHeight" type="number" min="3" max="40" value="8" step="1"></label><select id="nativeStyle"><option value="bean" data-studio="bold">Triple block</option><option value="single" data-studio="single">Single line</option><option value="italic" data-studio="italic">Italic triple</option></select><button type="button" class="btn" id="addNative" data-studio="addText">Add lettering</button>
+<strong data-studio="applique">Rectangular appliqué</strong><label><span data-studio="width">Width (mm)</span><input id="appliqueW" type="number" min="5" max="85" value="40" step="1"></label><label><span data-studio="height">Height (mm)</span><input id="appliqueH" type="number" min="5" max="85" value="25" step="1"></label><label><span data-studio="border">Border (mm)</span><input id="appliqueBorder" type="number" min="1" max="5" value="2.5" step="0.5"></label><button type="button" class="btn" id="addApplique" data-studio="addApplique">Add appliqué</button><p data-studio="appliqueHelp">Stop after placement to lay fabric; after tack-down trim excess; then sew the satin border. Test on scrap first.</p>
+<label><span data-studio="svg">Import SVG outlines as vector running stitches</span><input id="vectorFile" type="file" accept=".svg,image/svg+xml"></label>
+<label><input id="splitImported" type="checkbox"><span data-studio="split">Experimental imported layer splitting (SA434)</span></label>
+<label><input id="editNeedles" type="checkbox"><span data-studio="edit">Edit needle points (single-file designs)</span></label><p data-studio="editHelp">In Stitches view, click a needle point, edit its coordinates and apply. Changes affect only the current export.</p>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><label>X (mm)<input id="needleX" type="number" step=".1"></label><label>Y (mm)<input id="needleY" type="number" step=".1"></label></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" id="needleMove" data-studio="move">Move</button><button type="button" class="btn" id="needleAdd" data-studio="insert">Insert after</button><button type="button" class="btn" id="needleDelete" data-studio="delete">Delete</button><button type="button" class="btn" id="needleUndo" data-studio="undo">Undo needle edit</button></div></div></details>
         <button class="btn primary" id="make" type="button" data-t="make">Make stitches</button>
         <div id="results" class="stale" style="display:grid;gap:10px">
           <div class="readout">
@@ -887,7 +897,7 @@ function snapshot() {
   st.redo = [];
   updateUndo();
 }
-function changed() { st.stale = true; markStale(); }
+function changed() { st.stale = true; needleIndex=-1; needleHistory=[]; markStale(); refreshObjects(); }
 function updateUndo() { $('undo').disabled = !st.undo.length; $('redo').disabled = !st.redo.length; }
 
 /* ---------------- drawing operations */
@@ -1893,8 +1903,8 @@ function makeStitches() {
     order: colors.map((_, i) => i), angle: +$('drawAngle').value, bean: $('bean').checked, satinMax: st.satinOn ? 4.5 : 0,
     density: 1 / st.lines, satinSpacing: Math.min(0.5, Math.max(0.25, 1 / st.lines + 0.05)),
     pull: Emb.FABRICS[st.fabricKey].pull, fillPull: Emb.FABRICS[st.fabricKey].fillPull, underlay: Emb.FABRICS[st.fabricKey].underlay,
-    basting: st.basting && !!HOOPS[st.hoop][2], fine: true,
-    split: HOOPS[st.hoop][2] ? { sep: HOOPS[st.hoop][2], field: 100 } : null
+    basting: st.basting && !!HOOPS[st.hoop][2] && !($('splitImported').checked && st.layers.length), fine: true,
+    split: HOOPS[st.hoop][2] && !($('splitImported').checked && st.layers.length) ? { sep: HOOPS[st.hoop][2], field: 100 } : null
   };
   st.busy = true; setStatus('busy', t('busy')); $('make').disabled = true; $('download').disabled = true;
   const id = ++st.jobId;
@@ -1911,13 +1921,15 @@ function makeStitches() {
   } else setTimeout(() => { try { done(Emb.digitize(params)); } catch (e) { fail(String(e)); } }, 30);
 }
 function finishResult(drawRes) {
+  needleIndex=-1;needleHistory=[];
   st.parts = null;
   if (drawRes && drawRes.error) { st.result = null; sim.load(null); setStatus('bad', t('tooWide')); return; }
   if (drawRes && drawRes.parts && drawRes.parts.length > 1) { finishParts(drawRes); return; }
   const parts = st.layers.map(L => ({ kind: 'layer', name: L.name, threads: L.threads, cmds: L.cmds.map(([x, y, c]) => { const q = layerPoint(L, x, y); return [q[0], q[1], c]; }) }));
   if (drawRes && drawRes.cmds.length) parts.push({ kind: 'drawing', name: '', threads: drawRes.threads, cmds: drawRes.cmds.map(([x, y, c, k]) => [x / 10 + drawRes.offset[0], y / 10 + drawRes.offset[1], c, k]) });
-  const res = Emb.mergeDesigns(parts, { basting: st.basting && !(drawRes && drawRes.basting) });
+  const res = Emb.mergeDesigns(parts, { basting: st.basting && !(drawRes && drawRes.basting) && !(HOOPS[st.hoop][2] && $('splitImported').checked && st.layers.length) });
   if (!res || !res.cmds.length) { st.result = null; sim.load(null); setStatus('bad', t('empty')); return; }
+  if(HOOPS[st.hoop][2] && $('splitImported').checked && st.layers.length){const [w,h,sep]=HOOPS[st.hoop];const sp=Emb.splitStitchedDesign(res,w/2,h/2,sep);if(!sp){st.result=null;sim.load(null);setStatus('bad',t('layerCross'));renderResults();return;}st.parts=sp.parts;}
   st.result = res; st.stale = false; sim.load(res);
   setStatus('good', t('done'));
   renderResults(); setView('stitch');
@@ -2138,7 +2150,7 @@ function drawStitches() {
       if (runs.length) { vis.push([b, runs]); for (const q of runs) count += q.n; }
     }
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (m < 16 || count > 9000) {
+    if ((!$('threadRelief').checked && m < 16) || count > 9000) {
       for (const [b, runs] of vis) {
         const col = M.colors[b.ci];
         ctx.strokeStyle = col.dark; ctx.lineWidth = 0.46; for (const q of runs) ctx.stroke(runPath(q, upto(q)));
@@ -2195,6 +2207,7 @@ function drawStitches() {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawScaleBar(ctx, m, vp.clientWidth, vp.clientHeight);
+  if($('editNeedles').checked&&needleIndex>=0&&r&&r.cmds[needleIndex]){const c=r.cmds[needleIndex],x=(r.offset[0]+c[0]/10)*m-vp.scrollLeft,y=(r.offset[1]+c[1]/10)*m-vp.scrollTop;ctx.strokeStyle='#ff3333';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();}
 }
 function drawNeedle(ctx, x, y) {
   ctx.save();
@@ -2219,6 +2232,7 @@ var sim = SewSim.create({   // var: drawStitches can run before this line on fir
   name: b => st.result && st.result.basting && b === 0 ? t('simBasting') : Emb.brotherName(st.result ? st.result.threads[b] : 0),
   render: () => { if (st.view === 'stitch') drawStitches(); }
 });
+$('threadRelief').onchange=drawStitches;
 $('simTypes').onchange = e => { st.types = e.target.checked; renderTypeKey(); drawStitches(); };
 
 /* ---------------- download */
@@ -2227,7 +2241,7 @@ let downloadsCap = null;
 $('download').onclick = async () => {
   const r = st.result; if (!r || st.stale || st.busy || !drawExportOK()) return;
   const msg = $('dlmsg'); msg.className = 'msg'; msg.textContent = '';
-  if (st.parts && st.parts.length > 1) {
+  if (st.parts && st.parts.length) {
     const files = st.parts.map((pp, i) => ({ name: `drawing-${i + 1}-${T[lang].posName[pp.position]}.pes`, data: Emb.writePES(pp.res.cmds, pp.res.threads, 'PART' + (i + 1)) }));
     const how = [t('multiIntro'), '', ...['multi1', 'multi2', 'multi3', 'multi4'].map((k, i) => `${i + 1}. ${t(k)}`), '', ...files.map(f => f.name)].join('\r\n');
     files.push({ name: t('howFile'), data: new TextEncoder().encode(how) });
@@ -2271,7 +2285,7 @@ function showQuality(result, hw, hh, multi) {
   q.warnings.forEach(k => add('⚠ ' + qt(k)));
   if (result.coverage && result.coverage.total) { const c=result.coverage; const miss=(100*(c.miss+c.wrong)/c.total).toFixed(1); add((lang==='es'?'Cobertura aproximada: área sin puntada del color previsto ':'Approximate coverage: area without expected stitch color ')+miss+'%'); }
   add(qt('thread') + ': ' + (q.threadMM / 1000).toFixed(2) + ' m');
-  const parts = result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  const parts = result.parts && result.parts.length ? result.parts.map(p => p.res || p) : [result];
   parts.forEach((p, n) => {
     if (p.threads && p.threads.length) add(qt('colors') + (parts.length > 1 ? ' ' + (n+1) : '') + ': ' + Emb.exportThreadNames(p.threads).join(' → '));
   });
@@ -2279,6 +2293,8 @@ function showQuality(result, hw, hh, multi) {
   return q.ok;
 }
 function applyLang() {
+  $('threadReliefLabel').textContent=lang==='es'?'Vista de relieve del hilo':'Thread relief preview';
+  studioLang();
   $('machineLabel').textContent=lang==='es'?'Máquina de bordado':'Embroidery machine'; $('otherMachine').textContent=lang==='es'?'Otra máquina':'Other machine'; $('printTemplate').textContent=lang==='es'?'Imprimir plantilla a tamaño real':'Print actual-size template';
   $('beanLabel').textContent = qt('bean');
   $('drawAngleLabel').textContent = qt('angleDraw'); $('preserveLabel').textContent = qt('preserve');
@@ -2490,6 +2506,60 @@ function printDesign(result) {
 }
 
 $('printTemplate').onclick=()=>{if(!st.stale && !st.busy && drawExportOK())printDesign(st.result);};
+const STUDIO={"studio":["Advanced embroidery studio","Estudio de bordado avanzado"],"save":["Save editable project","Guardar proyecto editable"],"load":["Open project","Abrir proyecto"],"object":["Independent embroidery object — select an area first","Objeto de bordado independiente — selecciona un área primero"],"auto":["Automatic","Automático"],"fill":["Fill","Relleno"],"satin":["Satin where possible","Satén donde sea posible"],"bean":["Triple running on fine lines","Puntada triple en líneas finas"],"normal":["Tatami","Tatami"],"brick":["Brick","Ladrillo"],"diamond":["Diamond","Diamante"],"angle":["Angle","Ángulo"],"spacing":["Spacing (mm)","Separación (mm)"],"underlay":["Underlay","Base"],"light":["Light","Ligera"],"heavy":["Heavy","Densa"],"standard":["Normal","Normal"],"create":["Create object","Crear objeto"],"objects":["Embroidery layers / sewing order","Capas de bordado / orden de costura"],"update":["Apply settings","Aplicar ajustes"],"up":["Earlier","Antes"],"down":["Later","Después"],"remove":["Remove","Eliminar"],"lettering":["Native stitch lettering (A–Z, 0–9)","Letras de puntada nativa (A–Z, 0–9)"],"bold":["Triple block","Bloque triple"],"single":["Single line","Línea sencilla"],"italic":["Italic triple","Cursiva triple"],"addText":["Add lettering","Añadir letras"],"height":["Height (mm)","Altura (mm)"],"width":["Width (mm)","Ancho (mm)"],"border":["Border (mm)","Borde (mm)"],"applique":["Rectangular appliqué","Aplicación rectangular"],"addApplique":["Add appliqué","Añadir aplicación"],"appliqueHelp":["Stop after placement to lay fabric; after tack-down trim excess; then sew the satin border. Test on scrap first.","Pausa tras la colocación para poner tela; tras fijarla recorta el exceso; luego cose el borde de satén. Prueba en un retazo."],"svg":["Import SVG outlines as vector running stitches","Importar contornos SVG como puntadas vectoriales"],"split":["Experimental imported layer splitting (SA434)","División experimental de capas importadas (SA434)"],"edit":["Edit needle points (single-file designs)","Editar puntos de aguja (archivo único)"],"editHelp":["In Stitches view, click a needle point, edit its coordinates and apply. Changes affect only the current export.","En Puntadas, toca un punto, edita sus coordenadas y aplica. Los cambios solo afectan la exportación actual."],"move":["Move","Mover"],"insert":["Insert after","Insertar después"],"delete":["Delete","Eliminar"],"undo":["Undo needle edit","Deshacer edición de aguja"],"none":["No layers","Sin capas"],"bad":["Could not complete action. Check selection, dimensions or file.","No se pudo completar. Revisa selección, dimensiones o archivo."],"select":["Select a nonempty area first.","Selecciona un área no vacía primero."],"busy":["Finish the current conversion first.","Termina la conversión actual primero."],"saved":["Project saved.","Proyecto guardado."],"opened":["Project opened.","Proyecto abierto."]};
+const tx=k=>STUDIO[k][lang==='es'?1:0], failStudio=()=>note(tx('bad'));
+function studioLang(){document.querySelectorAll('[data-studio]').forEach(el=>el.textContent=tx(el.dataset.studio));refreshObjects();}
+function refreshObjects(){const sel=$('objectList');sel.replaceChildren();if(!st.layers.length){const op=document.createElement('option');op.textContent=tx('none');op.value='-1';sel.append(op);}
+ st.layers.forEach((L,k)=>{const op=document.createElement('option');op.value=k;op.textContent=(k+1)+'. '+L.name;sel.append(op);});sel.value=String(st.layerSel>=0&&st.layerSel<st.layers.length?st.layerSel:st.layers.length?0:-1);}
+function studioSettings(){return {mode:$('objMode').value,pattern:$('objPattern').value,angle:Math.max(0,Math.min(179,+$('objAngle').value||0)),density:Math.max(.25,Math.min(.55,+$('objDensity').value||.35)),underlay:$('objUnderlay').value};}
+function studioLayer(r,name,x,y,source,config,palette){
+ if(!r||!r.cmds.length||!r.stitches)throw Error('empty-object');const cx=r.width/2,cy=r.height/2;
+ return {name,threads:r.threads.slice(),stitches:r.stitches,cmds:r.cmds.filter(c=>c[2]!==Emb.END).map(c=>[c[0]/10-cx,c[1]/10-cy,c[2],c[3]]),w:r.width,h:r.height,x,y,angle:0,scale:1,fx:1,fy:1,source,config,palette};}
+function addStudioLayer(r,name){closeText(true);commitSel();const L=studioLayer(r,name,paint.width/PXMM/2,paint.height/PXMM/2);snapshot();st.layers.push(L);setTool('select');st.layerSel=st.layers.length-1;drawLayers();changed();drawOverlay();}
+function objectDigitize(cv,cfg,palette){
+ const W=cv.width,H=cv.height,rgba=cv.getContext('2d').getImageData(0,0,W,H).data;if(!palette.length)throw Error('empty');
+ const colors=palette.map(cc=>({rgb:[cc>>16&255,cc>>8&255,cc&255],stitch:true,thread:cc,...cfg}));
+ return Emb.digitize({rgba,W,H,mmpx:1/PXMM,blurPx:0,colors,order:colors.map((_,k)=>k),angle:cfg.angle,satinMax:4.5,density:cfg.density,satinSpacing:.4,pull:Emb.FABRICS[st.fabricKey].pull,fillPull:Emb.FABRICS[st.fabricKey].fillPull,underlay:cfg.underlay,fine:true});}
+$('makeObject').onclick=()=>{if(st.busy)return note(tx('busy'));const q=st.sel;if(!q)return note(tx('select'));const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(q.w));cv.height=Math.max(1,Math.round(q.h));
+ if(q.img)cv.getContext('2d').drawImage(q.img,0,0);else cv.getContext('2d').drawImage(paint,q.x,q.y,q.w,q.h,0,0,cv.width,cv.height);
+ try{const cfg=studioSettings(),palette=[...st.used];if(q.txt&&!palette.includes(q.txt.color))palette.push(q.txt.color);if(q.imp)for(const c of impSewn(q.imp))if(c.stitch&&!palette.includes(c.thread))palette.push(c.thread);
+ const r=objectDigitize(cv,cfg,palette),L=studioLayer(r,(lang==='es'?'Objeto ':'Object ')+(st.layers.length+1),q.x/PXMM+r.offset[0]+r.width/2,q.y/PXMM+r.offset[1]+r.height/2,cv.toDataURL('image/png'),cfg,palette);
+ snapshot();if(!q.img)pctx.clearRect(Math.round(q.x),Math.round(q.y),cv.width,cv.height);st.sel=null;st.objects=[];st.layers.push(L);st.layerSel=st.layers.length-1;drawLayers();changed();drawOverlay();}catch(err){console.error(err);failStudio();}};
+$('objectList').onchange=()=>{const k=+$('objectList').value;st.layerSel=k;const L=st.layers[k];if(L&&L.config){const c=L.config;$('objMode').value=c.mode;$('objPattern').value=c.pattern;$('objAngle').value=c.angle;$('objDensity').value=c.density;$('objUnderlay').value=c.underlay;}drawOverlay();};
+$('updateObject').onclick=()=>{const k=+$('objectList').value,L=st.layers[k];if(!L||!L.source||st.busy)return failStudio();const cfg=studioSettings(),im=new Image();im.onload=()=>{try{if(st.layers[k]!==L)return;const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;cv.getContext('2d').drawImage(im,0,0);const r=objectDigitize(cv,cfg,L.palette||[...st.used]),fresh=studioLayer(r,L.name,L.x,L.y,L.source,cfg,L.palette);snapshot();st.layers[k]={...fresh,angle:L.angle,scale:L.scale,fx:L.fx,fy:L.fy};drawLayers();changed();drawOverlay();}catch(err){failStudio();}};im.onerror=failStudio;im.src=L.source;};
+for(const [id,delta] of [['objectUp',-1],['objectDown',1]])$(id).onclick=()=>{const k=+$('objectList').value,j=k+delta;if(k<0||j<0||j>=st.layers.length)return;snapshot();[st.layers[k],st.layers[j]]=[st.layers[j],st.layers[k]];st.layerSel=j;drawLayers();changed();drawOverlay();};
+$('objectRemove').onclick=()=>{const k=+$('objectList').value;if(!st.layers[k])return;snapshot();st.layers.splice(k,1);st.layerSel=-1;drawLayers();changed();drawOverlay();};
+$('addNative').onclick=()=>{try{addStudioLayer(Emb.nativeLettering($('nativeText').value,+$('nativeHeight').value,st.color,$('nativeStyle').value),$('nativeText').value);}catch(err){failStudio();}};
+$('addApplique').onclick=()=>{try{addStudioLayer(Emb.appliqueRect(+$('appliqueW').value,+$('appliqueH').value,st.color,+$('appliqueBorder').value),lang==='es'?'Aplicación':'Appliqué');}catch(err){failStudio();}};
+$('splitImported').onchange=changed;
+function saveProjectBlob(data,name){const u=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+$('saveProject').onclick=()=>{if(st.busy)return note(tx('busy'));closeText(true);commitSel();const p={version:1,hoop:st.hoop,paint:paint.toDataURL('image/png'),layers:st.layers,used:[...st.used],order:st.order,fabric:st.fabric,fabricKey:st.fabricKey,lines:st.lines,basting:st.basting,satinOn:st.satinOn,bean:$('bean').checked,angle:+$('drawAngle').value,splitImported:$('splitImported').checked};saveProjectBlob(JSON.stringify(p),'drawing.embproj');note(tx('saved'));};
+$('loadProject').onclick=()=>$('projectFile').click();
+$('projectFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f||st.busy)return;try{
+ if(f.size>35e6)throw Error('size');const p=JSON.parse(await f.text());const finite=v=>typeof v==='number'&&Number.isFinite(v);
+ if(p.version!==1||!Object.hasOwn(HOOPS,p.hoop)||typeof p.paint!=='string'||!p.paint.startsWith('data:image/png;base64,')||!Array.isArray(p.layers)||p.layers.length>200||!Array.isArray(p.used)||p.used.some(c=>!Number.isInteger(c)||c<0||c>0xffffff))throw Error('project');
+ let n=0;for(const L of p.layers){if(typeof L.name!=='string'||!Array.isArray(L.cmds)||!Array.isArray(L.threads)||L.threads.some(c=>!Number.isInteger(c)||c<0||c>0xffffff)||![L.x,L.y,L.w,L.h,L.angle,L.scale,L.fx,L.fy].every(finite)||L.scale<=0||Math.abs(L.fx)!==1||Math.abs(L.fy)!==1)throw Error('layer');n+=L.cmds.length;if(n>1e6||L.cmds.some(c=>!Array.isArray(c)||!finite(c[0])||!finite(c[1])||Math.abs(c[0])>1000||Math.abs(c[1])>1000||![0,1,2,4,5].includes(c[2])))throw Error('commands');if(L.source&&(typeof L.source!=='string'||!L.source.startsWith('data:image/png;base64,')))throw Error('source');}
+ const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=reject;im.src=p.paint;});const [w,h]=HOOPS[p.hoop];if(im.width!==w*PXMM||im.height!==h*PXMM)throw Error('canvas');if(st.busy)throw Error('busy');
+ closeText(false);st.sel=null;st.objects=[];st.layers=[];st.undo=[];st.redo=[];st.layerSel=-1; if(w>100)$('machine').value='other';updateMachineOptions();$('hoop').value=p.hoop;setHoop(p.hoop,false);pctx.drawImage(im,0,0);st.layers=p.layers;st.used=new Set(p.used);st.order=Array.isArray(p.order)?p.order.filter(c=>st.used.has(c)):null;
+ if(/^#[0-9a-f]{6}$/i.test(p.fabric)){st.fabric=p.fabric;$('fabric').value=p.fabric;stage.style.background=p.fabric;}if(Object.hasOwn(Emb.FABRICS,p.fabricKey)){$('fabricType').value=p.fabricKey;applyFabric(p.fabricKey,false);}
+ st.lines=Math.max(2,Math.min(5,+p.lines||3.3));$('density').value=st.lines;showDensity();st.basting=!!p.basting;$('basting').checked=st.basting;st.satinOn=p.satinOn!==false;$('satinOn').checked=st.satinOn;$('bean').checked=!!p.bean;$('drawAngle').value=Math.max(0,Math.min(175,+p.angle||0));$('drawAngleValue').textContent=$('drawAngle').value+'°';$('splitImported').checked=!!p.splitImported;
+ st.result=null;st.parts=null;sim.load(null);changed();drawLayers();drawOverlay();updateUndo();renderResults();note(tx('opened'));
+ }catch(err){console.error(err);failStudio();}};
+$('vectorFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f||st.busy)return;let svg=null;try{if(f.size>1e6)throw Error('size');const doc=new DOMParser().parseFromString(await f.text(),'image/svg+xml'),root=doc.documentElement;if(root.localName!=='svg')throw Error('svg');
+ const ns='http://www.w3.org/2000/svg';svg=document.createElementNS(ns,'svg');const vb=root.getAttribute('viewBox')||'0 0 '+(parseFloat(root.getAttribute('width'))||100)+' '+(parseFloat(root.getAttribute('height'))||100),nums=vb.trim().split(/[ ,]+/).map(Number);if(nums.length!==4||!nums.every(Number.isFinite)||nums[2]<=0||nums[3]<=0||nums[2]>100000||nums[3]>100000)throw Error('viewbox');
+ svg.setAttribute('viewBox',vb);svg.setAttribute('width',nums[2]);svg.setAttribute('height',nums[3]);svg.style.cssText='position:absolute;left:-100000px;top:0;visibility:hidden;pointer-events:none';const geometries=[];
+ const walk=(node,parent)=>{for(const child of node.children){const tag=child.localName;if(!['g','path','line','polyline','polygon','rect','circle','ellipse'].includes(tag))continue;const el=document.createElementNS(ns,tag);for(const attr of ['d','points','x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','width','height','transform'])if(child.hasAttribute(attr))el.setAttribute(attr,child.getAttribute(attr));parent.append(el);if(tag==='g')walk(child,el);else geometries.push(el);}};walk(root,svg);if(!geometries.length||geometries.length>300)throw Error('geometry');document.body.append(svg);
+ const factor=Math.min(80/nums[2],80/nums[3]),paths=[];let count=0;for(const el of geometries){const len=el.getTotalLength(),mat=el.getCTM();if(!mat||!Number.isFinite(len)||len<=0)continue;const n=Math.min(5000,Math.max(2,Math.ceil(len*factor/.3)));count+=n;if(count>50000)throw Error('complexity');const p=[];for(let k=0;k<=n;k++){const q=el.getPointAtLength(len*k/n).matrixTransform(mat);p.push([q.x*factor,q.y*factor]);}paths.push(p);}addStudioLayer(Emb.pathObject(paths,st.color,$('bean').checked),f.name);
+ }catch(err){console.error(err);failStudio();}finally{if(svg)svg.remove();}};
+let needleIndex=-1,needleHistory=[];
+vp.addEventListener('click',ev=>{if(!$('editNeedles').checked||st.stale||st.parts||!st.result||st.view!=='stitch')return;const r=st.result,m=cssPerMM(),rect=vp.getBoundingClientRect(),x=((ev.clientX-rect.left+vp.scrollLeft)/m-r.offset[0])*10,y=((ev.clientY-rect.top+vp.scrollTop)/m-r.offset[1])*10;let best=-1,dist=Infinity;for(let k=0;k<r.cmds.length;k++){const c=r.cmds[k];if(c[2]!==Emb.STITCH)continue;const d=Math.hypot(c[0]-x,c[1]-y);if(d<dist){dist=d;best=k;}}if(best<0||dist>Math.max(5,100/m))return;needleIndex=best;$('needleX').value=r.cmds[best][0]/10;$('needleY').value=r.cmds[best][1]/10;drawStitches();});
+function editNeedle(action){const r=st.result;if(!r||st.stale||st.parts||needleIndex<0||!r.cmds[needleIndex]||r.cmds[needleIndex][2]!==Emb.STITCH)return;const cmds=r.cmds.map(c=>c.slice()),x=Math.round(+$('needleX').value*10),y=Math.round(+$('needleY').value*10);if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0)return failStudio();
+ if(action==='move'){cmds[needleIndex][0]=x;cmds[needleIndex][1]=y;}if(action==='insert')cmds.splice(needleIndex+1,0,[x,y,Emb.STITCH,cmds[needleIndex][3]]);if(action==='delete')cmds.splice(needleIndex,1);
+ const updated={...r,cmds,width:cmds.reduce((m,c)=>Math.max(m,c[0]),0)/10,height:cmds.reduce((m,c)=>Math.max(m,c[1]),0)/10,stitches:cmds.filter(c=>c[2]===Emb.STITCH).length};
+ const [w,h,sep]=HOOPS[st.hoop];if(!Emb.inspectDesign(updated,w,sep?100:h).ok)return failStudio();needleHistory.push(r);if(needleHistory.length>20)needleHistory.shift();st.result=updated;needleIndex=-1;sim.load(updated);renderResults();drawStitches();}
+for(const [id,action] of [['needleMove','move'],['needleAdd','insert'],['needleDelete','delete']])$(id).onclick=()=>editNeedle(action);
+$('needleUndo').onclick=()=>{if(!needleHistory.length||st.stale)return;st.result=needleHistory.pop();needleIndex=-1;sim.load(st.result);renderResults();drawStitches();};
+
 /* ---------------- start */
 setHoop('100x100', false);
 $('fabricType').value = 'cotton'; $('basting').checked = false; $('satinOn').checked = true; $('font').value = 'block'; $('curve').value = st.curve;
