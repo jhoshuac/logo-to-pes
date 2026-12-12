@@ -394,6 +394,14 @@ function runLine(xy, len) {
   }
   return res;
 }
+// A bean stitch repeats each segment forward, back, forward.
+function beanLine(xy, len) {
+  const pts = runLine(xy, len);
+  if (!pts.length) return pts;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) out.push(pts[i], pts[i-1], pts[i]);
+  return out;
+}
 function satinPath(xy, w, pull, base, fine) {
   let wmax = 0; for (const v of w) wmax = Math.max(wmax, v);
   base = base || 0.4;                       // peak-to-peak distance between zigzags, mm
@@ -691,7 +699,7 @@ function networkBlocks(sk, D, W, H, mmpx, opt) {
       const list = adj.get(f.u);
       if (f.i >= list.length) {
         stack.pop();
-        if (f.back) out.push(...(f.back.run ? tagK(runLine(f.back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(f.back.xy, f.back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
+        if (f.back) out.push(...(f.back.run ? tagK((opt.bean ? beanLine : runLine)(f.back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(f.back.xy, f.back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
         continue;
       }
       const ei = list[f.i++];
@@ -701,10 +709,10 @@ function networkBlocks(sk, D, W, H, mmpx, opt) {
       let v, fxy, fw;
       if (e.a === f.u) { v = e.b; fxy = e.xy; fw = e.w; }
       else { v = e.a; fxy = e.xy.slice().reverse(); fw = e.w.slice().reverse(); }
-      out.push(...(e.run ? tagK(runLine(fxy, opt.runLen || 1.8), 'run') : tagK(underlayPath(fxy, fw, opt.underlay), 'underlay')));
+      out.push(...(e.run ? tagK((opt.bean ? beanLine : runLine)(fxy, opt.runLen || 1.8), 'run') : tagK(underlayPath(fxy, fw, opt.underlay), 'underlay')));
       const back = { xy: fxy.slice().reverse(), w: fw.slice().reverse(), run: e.run };
       if (!vis.has(v)) { vis.add(v); stack.push({ u: v, i: 0, back }); }
-      else out.push(...(e.run ? tagK(runLine(back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(back.xy, back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
+      else out.push(...(e.run ? tagK((opt.bean ? beanLine : runLine)(back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(back.xy, back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
     }
     return out;
   }
@@ -1055,7 +1063,8 @@ class Builder {
     return exposed <= 1.5;
   }
   jump(q) {
-    if (this.cur && hyp(q, this.cur) < 1.5) { this.stitch(q); return; }
+    // Even short jumps may cross an intentional gap. Only stitch a proven safe route.
+    if (this.cur && hyp(q, this.cur) < 0.01) return;
     if (this.canTravel(q)) { for (const z of runPath([this.cur, q], 2.5).slice(1)) { z.k = 'travel'; this.stitch(z); } this.hidden++; return; }
     if (this.cur && !this.needTie) { this.tie(this.cur); this.cmd(TRIM); this.trims++; }
     this.abs(JUMP, q);
@@ -1437,6 +1446,20 @@ function labelImage(rgba, W, H, mmpx, C, blurPx, skip, detail) {
     }
   }
   if (detail) followFaintLines(labels, img, W, H, mmpx, C, detail.fabric || []);
+  // Restore confidently matching, explicitly selected pixels after edge processing.
+  // Compare against the original (unsharpened) RGB to avoid promoting anti-alias fringes.
+  if (detail && detail.pinned && detail.pinned.some(Boolean)) {
+    for (let i = 0; i < N; i++) {
+      if (!alpha[i]) continue;
+      let best=-1, bd=Infinity;
+      for(let j=0;j<C.length;j++) {
+        if(skip && skip[j]) continue;
+        const c=C[j], ds=(rgba[i*4]-c[0])**2+(rgba[i*4+1]-c[1])**2+(rgba[i*4+2]-c[2])**2;
+        if(ds<bd){best=j;bd=ds;}
+      }
+      if(best>=0 && detail.pinned[best] && bd<=18**2) labels[i]=best;
+    }
+  }
   const unassigned = new Uint8Array(N);
   const fringeR = 0.2 / mmpx, minArea = 0.5 / (mmpx * mmpx);
   const mixOf = i => {
@@ -1449,6 +1472,7 @@ function labelImage(rgba, W, H, mmpx, C, blurPx, skip, detail) {
     return false;
   };
   for (let j = -1; j < C.length; j++) {
+    if (j >= 0 && detail && detail.pinned && detail.pinned[j]) continue;
     const M = new Uint8Array(N);
     let cnt = 0;
     for (let i = 0; i < N; i++) if (labels[i] === j) { M[i] = 1; cnt++; }
@@ -1855,7 +1879,7 @@ function mergeSkips(colors) {
    fabric colours and transparent areas become transparent. Returns RGBA bytes. */
 function logoToLayer(rgba, W, H, mmpx, colors, blurPx, removal, opts) {
   // thin lines and gaps are always looked after; "Thicken thin lines" (boldMM) also widens them
-  const detail = { srcPx: opts && opts.srcPx || 0, fabric: colors.map(c => !c.stitch) };
+  const detail = { srcPx: opts && opts.srcPx || 0, fabric: colors.map(c => !c.stitch), pinned: colors.map(c => !!c.pinned) };
   const labels = labelImage(rgba, W, H, mmpx, colors.map(c => c.rgb), blurPx, mergeSkips(colors), detail);
   applyRemovals(labels, W, H, removal);
   if (opts && opts.boldMM) refineDetail(labels, W, H, mmpx, new Set(colors.map((c, j) => c.stitch ? j : -1).filter(j => j >= 0)), opts.boldMM);
@@ -1878,7 +1902,7 @@ function digitize(p, progress) {
   if (p.labels) labels = p.labels;                      // one part of a split design
   else {
   say('colors');
-  labels = labelImage(p.rgba, W, H, mmpx, p.colors.map(c => c.rgb), p.blurPx, mergeSkips(p.colors), { srcPx: p.srcPx || 0, fabric: p.colors.map(c => !c.stitch) });
+  labels = labelImage(p.rgba, W, H, mmpx, p.colors.map(c => c.rgb), p.blurPx, mergeSkips(p.colors), { srcPx: p.srcPx || 0, fabric: p.colors.map(c => !c.stitch), pinned: p.colors.map(c => !!c.pinned) });
   applyRemovals(labels, W, H, { removeEdge: !!p.removeEdge, seeds: p.removeSeeds || [] });
 
   // 4. keep narrow gaps of fabric open so the stitches don't close them up (in detail
@@ -1921,7 +1945,9 @@ function digitize(p, progress) {
       for (let i = 0; i < N; i++) if (!M[i] && later[i] && dM[i] <= u && dM[i] + marg <= dU[i]) R[i] = 1;
     } else R = or(M, and(dilate(M, W, H, 0.25 / mmpx), later));
     const D = distIn(R, W, H);
-    const half = p.satinMax / 2 / mmpx;
+    const choice = p.colors[j];
+    const satinMax = choice.mode === 'fill' ? 0 : p.satinMax;
+    const half = satinMax / 2 / mmpx;
     const thick = openMask(R, W, H, half, D);
     // the fill's shape comes from rounding the colour off at the satin width, which also
     // rounds off the square end of a wide shape (a leg) and leaves it bare. Finer rounding,
@@ -1934,8 +1960,9 @@ function digitize(p, progress) {
     const sk = thin(R, W, H);
     const narrowSk = new Uint8Array(N);
     let nCount = 0;
-    for (let i = 0; i < N; i++) if (sk[i] && 2 * D[i] * mmpx < p.satinMax && !inner[i]) { narrowSk[i] = 1; nCount++; }
+    for (let i = 0; i < N; i++) if (sk[i] && 2 * D[i] * mmpx < satinMax && !inner[i]) { narrowSk[i] = 1; nCount++; }
 
+    const saved = { n:b.cmds.length, cur:b.cur, prev:b.prev, needTie:b.needTie, trims:b.trims, hidden:b.hidden, travel:b.travel };
     if (threads.length) b.colorChange();
     threads.push(p.colors[j].thread);
     used.push(j);
@@ -1946,7 +1973,7 @@ function digitize(p, progress) {
     b.travel = { mask: tm, W, H, mmpx };
     let st0 = b.cmds.length;
     if (nCount) {
-      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: p.satinMax, extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
+      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
       const r = orderNetworks(blocks, cur);
       for (const s of r.seqs) b.points(s);
       if (r.seqs.length) cur = b.cur;
@@ -1994,11 +2021,13 @@ function digitize(p, progress) {
     while (left.length) {
       left.sort((c1, c2) => boxDist(c1, cur, mmpx) - boxDist(c2, cur, mmpx));
       const c = left.shift();
-      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
+      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: Number.isFinite(choice.angle) ? choice.angle : p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
       b.seq(r.seq);
       cur = b.cur || cur;
     }
-    summary.push({ color: j, commands: b.cmds.length - st0 });
+    if (!b.cmds.slice(st0).some(c=>c[2]===STITCH)) {
+      b.cmds.length=saved.n; b.cur=saved.cur; b.prev=saved.prev; b.needTie=saved.needTie; b.trims=saved.trims; b.hidden=saved.hidden; b.travel=saved.travel; threads.pop(); used.pop(); cur=b.cur || [0,0];
+    } else summary.push({ color: j, commands: b.cmds.length - st0 });
   });
   if (b.cmds.length) b.end();
   // basting box: a running stitch around everything, sewn first in its own colour stop,
@@ -2030,6 +2059,7 @@ function digitize(p, progress) {
   const res = finish(b, threads, summary);
   res.colorsUsed = used;
   res.basting = basted;
+  if (p.coverage && !p.split && !p.marks) res.coverage=coverageEstimate(res,labels,W,H,mmpx,stitched);
   return res;
 }
 /* A design taller than the 4x4 field, split for a multi-position hoop (Brother SA434:
@@ -2199,6 +2229,52 @@ function nearestIndex(color, values) {
   return best;
 }
 function brotherName(color) { return PEC_NAMES[nearestIndex(color, PEC_PALETTE)]; }
+function pecThreadIndices(threads) {
+  const pal = PEC_PALETTE.slice(), assigned = new Map();
+  for (const t of threads) {
+    if (assigned.has(t)) continue;
+    let idx = nearestIndex(t, pal);
+    if (idx === null) idx = nearestIndex(t, PEC_PALETTE);
+    else pal[idx] = null;
+    assigned.set(t, idx);
+  }
+  return threads.map(t => assigned.get(t));
+}
+function exportThreadNames(threads) { return pecThreadIndices(threads).map(i => PEC_NAMES[i]); }
+
+// Validate the FINAL machine commands, not the nominal image size.
+// Dimensions are in 0.1 mm in finished results. For a multi-position hoop,
+// every exported part must fit a 100 mm field independently.
+function inspectDesign(result, width, height) {
+  const errors = new Set(), warnings = new Set();
+  let stitches = 0, threadMM = 0, short = 0, jumps = 0;
+  const parts = result && result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  for (const part of parts) {
+    if (!part || part.error || !part.cmds || !part.cmds.some(c => c[2] === STITCH)) { errors.add('empty'); continue; }
+    const maxW = parts.length > 1 ? 100 : width, maxH = parts.length > 1 ? 100 : height;
+    const ext = bounds(part.cmds);
+    if (ext[2] - ext[0] > maxW * 10 + 1e-6 || ext[3] - ext[1] > maxH * 10 + 1e-6) errors.add('size');
+    if (part.cmds[part.cmds.length-1][2] !== END) errors.add('commands');
+    let prev = [0,0], changes = 0, block = 0, sections = 0, kind = -1, colorStitches = 0;
+    for (const c of part.cmds) {
+      if (!Number.isInteger(c[0]) || !Number.isInteger(c[1]) || ![STITCH,JUMP,TRIM,END,COLOR_CHANGE].includes(c[2])) errors.add('commands');
+      const dx = c[0]-prev[0], dy = c[1]-prev[1], len = Math.hypot(dx,dy)/10;
+      if (c[2] === STITCH || c[2] === JUMP) {
+        if (dx < -2048 || dx > 2047 || dy < -2048 || dy > 2047) errors.add('movement');
+        if (c[2] === STITCH) { stitches++; colorStitches++; threadMM += len; if (len > 12) errors.add('movement'); if (len > 0 && len < 0.3 && c[3] !== 'tie') short++; }
+        else jumps++;
+      }
+      if (c[2] === COLOR_CHANGE) { if (!colorStitches) errors.add('format'); colorStitches=0; changes++; }
+      if (c[2] !== kind) { kind = c[2]; block = 0; if (kind === STITCH || kind === JUMP) sections++; }
+      if (c[2] === STITCH && ++block > 65535) errors.add('format');
+      prev = c;
+    }
+    if (!colorStitches || sections > 65535 || !part.threads || part.threads.length > 255 || part.threads.length !== changes + 1 || part.threads.some(t=>!Number.isInteger(t)||t<0||t>0xffffff)) errors.add('format');
+  }
+  if (short > 20 && short > stitches * 0.02) warnings.add('short');
+  if (parts.length > 1) warnings.add('multi');
+  return { ok: errors.size === 0, errors: [...errors], warnings: [...warnings], stitches, jumps, threadMM, short };
+}
 
 class ByteWriter {
   constructor() { this.buf = new Uint8Array(1 << 16); this.pos = 0; }
@@ -2270,12 +2346,7 @@ function writePec(w, cmds, threads, name) {
   w.bytes([32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 0xff, 0x00]);
   w.u8(6); w.u8(38);
   // unique palette
-  const pal = PEC_PALETTE.slice();
-  const chart = new Array(PEC_PALETTE.length).fill(null);
-  const uniq = [];
-  for (const t of threads) if (!uniq.includes(t)) uniq.push(t);
-  for (const t of uniq) { const idx = nearestIndex(t, pal); if (idx === null) break; pal[idx] = null; chart[idx] = t; }
-  const list = threads.map(t => nearestIndex(t, chart));
+  const list = pecThreadIndices(threads);
   const count = list.length;
   if (count) { w.bytes(Array(12).fill(32)); w.bytes([count - 1].concat(list)); }
   else w.bytes([0x20, 0x20, 0x20, 0x20, 0x64, 0x20, 0x00, 0x20, 0x00, 0x20, 0x20, 0x20, 0xff]);
@@ -2321,7 +2392,8 @@ function writePES(cmds, threads, name) {
   w.u16(7); w.str('CSewSeg');
   const adjX = left + cx, adjY = bottom + cy;
   let colorIndex = 0;
-  let code = nearestIndex(threads[colorIndex++] ?? 0, PEC_PALETTE);
+  const machineIndices = pecThreadIndices(threads);
+  let code = machineIndices[colorIndex++] ?? nearestIndex(0, PEC_PALETTE);
   let sx = 0, sy = 0, section = 0, prevCode = -1, flag = -1;
   const colorlog = [];
   // command blocks: consecutive entries with the same command
@@ -2334,7 +2406,7 @@ function writePES(cmds, threads, name) {
     const c = blk[0][2];
     let seg, f;
     if (c === JUMP) { const last = blk[blk.length - 1]; seg = [[sx - adjX, sy - adjY], [last[0] - adjX, last[1] - adjY]]; f = 1; }
-    else if (c === COLOR_CHANGE) { code = nearestIndex(threads[colorIndex++] ?? 0, PEC_PALETTE); continue; }
+    else if (c === COLOR_CHANGE) { code = machineIndices[colorIndex++] ?? nearestIndex(0, PEC_PALETTE); continue; }
     else if (c === STITCH) { seg = blk.map(s => { sx = s[0]; sy = s[1]; return [s[0] - adjX, s[1] - adjY]; }); f = 0; }
     else continue;
     if (flag !== -1) w.u16(0x8003);
@@ -2396,27 +2468,30 @@ function readPES(bytes) {
   const count = cc === 0xff ? 1 : cc + 1;
   const colorIdx = Array.from(u8.subarray(p0 + 49, p0 + 49 + count));
   const blockLen = u8[p0 + 514] | (u8[p0 + 515] << 8) | (u8[p0 + 516] << 16);
-  const end = Math.min(u8.length, p0 + 512 + blockLen);
+  const end = p0 + 512 + blockLen;
+  if (blockLen < 17 || end > u8.length) throw new Error('broken-pes');
   const s7 = b => (b > 63 ? b - 128 : b);
   const s12 = b => { b &= 0xfff; return b > 0x7ff ? b - 0x1000 : b; };
   const cmds = [];
-  let i = p0 + 528, x = 0, y = 0;
+  let i = p0 + 528, x = 0, y = 0, ended = false;
   while (i < end) {
     const v1 = u8[i], v2 = u8[i + 1];
-    if (v1 === 0xff || v2 === undefined) break;
-    if (v1 === 0xfe && v2 === 0xb0) { cmds.push([x, y, COLOR_CHANGE]); i += 3; continue; }
+    if (v1 === 0xff) { ended = true; break; }
+    if (i + 1 >= end) throw new Error('broken-pes');
+    if (v1 === 0xfe && v2 === 0xb0) { if (i + 2 >= end) throw new Error('broken-pes'); cmds.push([x, y, COLOR_CHANGE]); i += 3; continue; }
     let jump = false, trim = false, dx, dy;
     if (v1 & 0x80) { if (v1 & 0x20) trim = true; if (v1 & 0x10) jump = true; dx = s12((v1 << 8) | v2); i += 2; }
     else { dx = s7(v1); i += 1; }
     const w1 = u8[i];
-    if (w1 === undefined) break;
+    if (i >= end || w1 === undefined || ((w1 & 0x80) && i + 1 >= end)) throw new Error('broken-pes');
     if (w1 & 0x80) { if (w1 & 0x20) trim = true; if (w1 & 0x10) jump = true; dy = s12((w1 << 8) | u8[i + 1]); i += 2; }
     else { dy = s7(w1); i += 1; }
     if (trim && !jump) cmds.push([x, y, TRIM]);
     x += dx; y += dy;
     cmds.push([x, y, (jump || trim) ? JUMP : STITCH]);
   }
-  // drop colour changes that come before any stitch, and trailing ones
+  if (!ended) throw new Error('broken-pes');
+  // drop trailing non-stitch commands
   while (cmds.length && cmds[cmds.length - 1][2] !== STITCH) cmds.pop();
   const blocks = cmds.filter(c => c[2] === COLOR_CHANGE).length + 1;
   const threads = [];
@@ -2490,7 +2565,39 @@ const FABRICS = {
   fleece: { lines: 3.6, pull: 0.3, fillPull: 0.25, underlay: 'heavy' }
 };
 
-const Emb = { readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
+function coverageEstimate(result, labels, W, H, mmpx, stitched) {
+  const step = Math.max(1, Math.round(.3/mmpx)), w=Math.ceil(W/step), h=Math.ceil(H/step);
+  const expected=new Int16Array(w*h).fill(-1), actual=new Int16Array(w*h).fill(-1);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const L=labels[Math.min(H-1,y*step+Math.floor(step/2))*W+Math.min(W-1,x*step+Math.floor(step/2))];
+    if(stitched.has(L))expected[y*w+x]=L;
+  }
+  let last=null, ci=0;
+  const off=result.offset||[0,0], scale=step*mmpx, used=result.colorsUsed||[];
+  for(const c of result.cmds){
+    const x=(c[0]/10+off[0])/scale-.5, y=(c[1]/10+off[1])/scale-.5;
+    if(c[2]===COLOR_CHANGE){ci++;continue;}
+    if(c[2]===JUMP){last=[x,y];continue;}
+    if(c[2]!==STITCH)continue;
+    const color=used[ci];
+    if(last && color>=0 && !['underlay','tie','travel','basting'].includes(c[3])){
+      const n=Math.max(1,Math.ceil(Math.hypot(x-last[0],y-last[1])*2));
+      for(let k=0;k<=n;k++){
+        const px=last[0]+(x-last[0])*k/n, py=last[1]+(y-last[1])*k/n;
+        for(let yy=Math.floor(py-.7);yy<=Math.ceil(py+.7);yy++)for(let xx=Math.floor(px-.7);xx<=Math.ceil(px+.7);xx++)
+          if(xx>=0&&yy>=0&&xx<w&&yy<h&&Math.hypot(xx-px,yy-py)<=.8)actual[yy*w+xx]=color;
+      }
+    }
+    last=[x,y];
+  }
+  let total=0,miss=0,wrong=0,spill=0;
+  for(let k=0;k<expected.length;k++){
+    if(expected[k]>=0){total++; if(actual[k]<0)miss++;else if(actual[k]!==expected[k])wrong++;}
+    else if(actual[k]>=0)spill++;
+  }
+  return {total,miss,wrong,spill};
+}
+const Emb = { coverageEstimate, inspectDesign, exportThreadNames, readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { beanLine, thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
 if (typeof module !== 'undefined' && module.exports) module.exports = Emb;
 root.Emb = Emb;
 

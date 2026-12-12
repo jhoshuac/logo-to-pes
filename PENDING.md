@@ -40,3 +40,10 @@ Features found in embroidery programs (Brother PE-Design, Hatch, Embrilliance, I
 - Fine detail: thin lines are sewn as thin as drawn (narrow satin, or running stitch under 0.5 mm) instead of being widened; faint thin stretches of an outline are followed so it doesn't break; outlines are sewn last, on top; empty margins are trimmed so the design fills the hoop; small flat colors (a tongue) are found; pupils and dots are round; Thicken thin lines is now off by default
 - Multi-position hoop (SA434, 100 × 172 mm, positions 36 mm apart): designs split into one file per position with placement lines; not yet confirmed on a real sew-out. Other repositionable hoops (different spacing) aren't offered yet
 - Show stitch types: the preview can color every stitch by its type (fill, satin, running, underlay, lock, basting) with a key, and Watch it sew names the type being sewn
+
+## Reliability follow-up
+
+- Verify the actual SA434 model, mounting spacing and alignment on scrap fabric before claiming physical compatibility.
+- Validate original rooster and Taco Arcade images; these fixtures are not in the repository.
+- Region-level stitch settings, full color-mode presets, manual stitch editing, editable project format, SVG, native embroidery lettering, appliqué, offline fonts and a full original-image coverage heatmap remain open.
+- Improve handling of custom thread charts in imported newer PES files and support splitting imported stitches across hoop positions.
