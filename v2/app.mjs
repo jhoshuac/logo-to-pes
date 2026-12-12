@@ -7,10 +7,12 @@ import {outlines} from './geometry.mjs';
 import {alignObjects,booleanShapes} from './object-ops.mjs';
 import {correction,removeCovered,smoothTrace,mirrorObject,addBorder,FABRIC_GUIDE} from './smart.mjs';
 import {bounds} from './object-ops.mjs';
+import {validateFontPack} from './fonts.mjs';
 import {createThreadView} from './thread3d.mjs';
 import {importPes,importBitmap,importSvg} from './import.mjs';
 import {EN,ES} from './lang.mjs';
 const E=globalThis.Emb,$=id=>document.getElementById(id),cv=$('canvas');
+let importedFont=null;
 let compiling=false,firstRail=null,threadView=null,multiIds=new Set();
 let lang='en',H=history(newProject()),selected=null,view='design',compiled=null,quality=null,pesBytes=null,job=0,worker=null,zoom=1,drawKind=null,points=[],nodes=false,drag=null,preview=null,playing=false,lastFrame=0;
 const t=k=>lang==='es'?(ES[k]||EN[k]||k):(EN[k]||k),p=()=>H.value,sel=()=>p().objects.find(o=>o.id===selected);
@@ -48,7 +50,7 @@ let dialogKind=null;function dialog(kind){dialogKind=kind;$('dialogTitle').textC
  for(const id of ['rect','ellipse','text','applique'])$(id).onclick=()=>dialog(id);
  $('closeDialog').onclick=()=>$('createDialog').close();
  $('createForm').onsubmit=e=>{e.preventDefault();try{const k=dialogKind,opt={name:t(k),transform:{x:25,y:25}},w=+$('createW')?.value,h=+$('createH').value;let o;
- if(k==='text')o=makeObject('text',{text:$('createText').value,height:h,style:$('createStyle').value,arc:+$('createArc').value},opt);
+ if(k==='text')o=makeObject('text',{text:$('createText').value,height:h,style:$('createStyle').value,arc:+$('createArc').value,...(importedFont?{font:importedFont}:{})},opt);
  else if(k==='applique')o=makeObject('applique',{width:w,height:h,border:+$('createBorder').value},opt);
  else o=makeObject('shape',{paths:[k==='rect'?rectangle(w,h):ellipse(w,h)]},opt);add([o]);$('createDialog').close();}catch(err){error(err);}};
  function beginPath(kind){drawKind=kind;firstRail=null;points=[];view='design';nodes=false;refresh();} $('poly').onclick=()=>beginPath('shape');$('path').onclick=()=>beginPath('path');$('guided').onclick=()=>beginPath('rail1');$('curve').onclick=()=>beginPath('bezier');
@@ -120,5 +122,8 @@ for(const [id,kind] of [['addBorder','border'],['addBasting','basting']])$(id).o
 $('repeat').onclick=()=>{const o=sel();if(!o)return;try{const b=bounds(o),dx=b.x1-b.x0+3,dy=b.y1-b.y0+3,items=[[dx,0],[0,dy],[dx,dy]].map(([x,y])=>{const a=clone(o);a.id=crypto.randomUUID();delete a.group;a.transform.x+=x;a.transform.y+=y;return a;});const next=clone(p());next.objects.push(...items);propose(next,'apply');}catch(e){error(e);}};
 $('knockdown').onclick=()=>{const o=sel();if(!o)return;try{const b=bounds(o),base=makeObject('shape',{paths:[rectangle(b.x1-b.x0+2,b.y1-b.y0+2)]},{name:t('knockdown'),color:o.color,transform:{x:b.x0-1,y:b.y0-1},settings:{mode:'fill',pattern:'crosshatch',spacing:.65,pull:0,underlay:'light'}}),q=clone(p());q.objects.splice(q.objects.findIndex(a=>a.id===o.id),0,base);propose(q,'apply');}catch(e){error(e);}};
 
- $('profileFile').onchange=async e=>{try{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>100000)throw Error('profile');const v=JSON.parse(await f.text());if(v.version!==1||v.machine!=='brother-se625'||!Object.hasOwn(FABRIC_GUIDE,v.fabric)||!v.settings)throw Error('profile');const q=clone(p());q.fabric=v.fabric;for(const o of q.objects)for(const k of ['spacing','pull','underlay'])o.settings[k]=v.settings[k];propose(q,'apply');}catch(e){error(e);}};
+ $('fontFile').onchange=async e=>{try{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>2000000)throw Error('font-size');importedFont=validateFontPack(JSON.parse(await f.text()));$('fontName').textContent=importedFont.name;}catch(e){error(e);}};
+$('reversePath').onclick=()=>updateSelected(o=>{if(o.kind!=='path')throw Error('path');o.geometry.paths.reverse();for(const a of o.geometry.paths)a.reverse();});
+$('textOnPath').onclick=()=>{try{const o=sel();if(!o||o.kind!=='path'||o.geometry.paths.length!==1)throw Error('path');const str=prompt(t('letters'),'RUTH');if(str===null)return;const height=Number(prompt(t('height'),'5'));const q=makeObject('text',{text:str,height,style:'bean',baseline:outlines(o)[0],...(importedFont?{font:importedFont}:{})},{name:str,color:o.color});add([q]);}catch(e){error(e);}};
+$('profileFile').onchange=async e=>{try{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>100000)throw Error('profile');const v=JSON.parse(await f.text());if(v.version!==1||v.machine!=='brother-se625'||!Object.hasOwn(FABRIC_GUIDE,v.fabric)||!v.settings)throw Error('profile');const q=clone(p());q.fabric=v.fabric;for(const o of q.objects)for(const k of ['spacing','pull','underlay'])o.settings[k]=v.settings[k];propose(q,'apply');}catch(e){error(e);}};
  refresh();resize();

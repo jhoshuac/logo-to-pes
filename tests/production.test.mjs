@@ -18,3 +18,5 @@ for(const kind of CALIBRATION){const q=calibrationProject(kind);const c=compile(
 assert.equal(costEstimate({stitches:6000,rate:600,hourly:60000,materials:5000,setup:0,margin:50}).price,30000);
 assert.equal(calibratedSettings({spacing:.35,pull:.2,nominalWidth:20,measuredWidth:19.8}).pull.toFixed(2),'0.30');
 console.log('Smart variants, routing, overlap, decorative patterns, cost and five calibration samplers passed');
+
+const letters=newProject();letters.objects=[makeObject('text',{text:'Ruth niño',height:5,style:'single',baseline:[[0,0],[40,0],[50,8]]},{id:'letters',transform:{x:10,y:20}})];assert.ok(inspect(compile(letters),E).ok);
