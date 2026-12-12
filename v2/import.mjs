@@ -1,0 +1,20 @@
+import {makeObject,encodeMask,LIMITS} from './model.mjs';
+export function importPes(bytes,name,E){if(bytes.byteLength>LIMITS.bytes)throw Error('file-size');const d=E.readPES(bytes);if(!d.stitches)throw Error('empty');let x=Infinity,y=Infinity;for(const c of d.cmds){x=Math.min(x,c[0]);y=Math.min(y,c[1]);}return [makeObject('stitches',{threads:d.threads,cmds:d.cmds.filter(c=>c[2]!==E.END).map(c=>[(c[0]-x)/10,(c[1]-y)/10,c[2]])},{name,transform:{x:5,y:5}})];}
+export async function importBitmap(file,E,skipBackground){
+ if(file.size>LIMITS.bytes)throw Error('file-size');const im=await createImageBitmap(file);try{
+ const f=Math.min(1,320/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*f)),h=Math.max(1,Math.round(im.height*f)),cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0,w,h);const rgba=ctx.getImageData(0,0,w,h).data,an=E.analyzeColors(rgba,w,h,8),centers=an.results[an.suggested].centers;let bg=-1;
+ if(skipBackground){const b=an.border[an.suggested];if(b&&b.transparent<b.total*.5){const max=Math.max(...b.counts);if(max>b.total*.3)bg=b.counts.indexOf(max);}}
+ const mmpx=Math.max(.04,80/Math.max(w,h)),labels=E._int.labelImage(rgba,w,h,mmpx,centers,0,null,{fabric:centers.map((_,j)=>j===bg)});
+ const objects=[];centers.forEach((c,j)=>{if(j===bg)return;let x0=w,y0=h,x1=-1,y1=-1;for(let k=0;k<labels.length;k++)if(labels[k]===j){const x=k%w,y=Math.floor(k/w);x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);}if(x1<0)return;
+ const W=x1-x0+1,H=y1-y0+1,a=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=labels[(y+y0)*w+x+x0]===j?1:0;
+ const color=c.map(v=>Math.max(0,Math.min(255,Math.round(v)))).reduce((a,b)=>(a<<8)|b,0);
+ objects.push(makeObject('mask',{w:W,h:H,mmPerPixel:mmpx,runs:encodeMask(a)},{name:'#'+color.toString(16).padStart(6,'0'),color,transform:{x:10+x0*mmpx,y:10+y0*mmpx}}));});return objects;
+ }finally{im.close();}}
+export function importSvg(text,name){
+ if(text.length>1000000)throw Error('file-size');const root=new DOMParser().parseFromString(text,'image/svg+xml').documentElement;if(root.localName!=='svg')throw Error('svg');
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),vb=root.getAttribute('viewBox')||'0 0 '+(parseFloat(root.getAttribute('width'))||100)+' '+(parseFloat(root.getAttribute('height'))||100),a=vb.trim().split(/[ ,]+/).map(Number);if(a.length!==4||!a.every(Number.isFinite)||a[2]<=0||a[3]<=0||Math.max(a[2],a[3])>100000)throw Error('viewbox');
+ svg.setAttribute('viewBox',vb);svg.setAttribute('width',a[2]);svg.setAttribute('height',a[3]);svg.style.cssText='position:absolute;left:-100000px;top:0;visibility:hidden';const els=[];
+ function walk(node,parent,depth=0){if(depth>30)throw Error('complexity');for(const child of node.children){const tag=child.localName;if(!['g','path','line','polyline','polygon','rect','circle','ellipse'].includes(tag))continue;
+ const el=document.createElementNS(ns,tag);for(const attr of ['d','points','x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','width','height','transform'])if(child.hasAttribute(attr))el.setAttribute(attr,child.getAttribute(attr));if(tag==='path'&&(el.getAttribute('d')?.match(/[mM]/g)||[]).length>1)throw Error('compound-svg');parent.append(el);if(tag==='g')walk(child,el,depth+1);else els.push(el);if(els.length>150)throw Error('complexity');}}
+ walk(root,svg);document.body.append(svg);try{const scale=80/Math.max(a[2],a[3]),out=[];let points=0;for(const el of els){const len=el.getTotalLength(),mat=el.getCTM();if(!mat||!Number.isFinite(len)||len<=0)continue;const n=Math.max(2,Math.min(2500,Math.ceil(len*scale/.4)));points+=n;if(points>50000)throw Error('complexity');const p=[];for(let k=0;k<=n;k++){const q=el.getPointAtLength(len*k/n).matrixTransform(mat);p.push([q.x*scale,q.y*scale]);}out.push(makeObject('path',{paths:[p]},{name:name+' '+(out.length+1),transform:{x:10,y:10},settings:{mode:'running'}}));}return out;}finally{svg.remove();}
+}
