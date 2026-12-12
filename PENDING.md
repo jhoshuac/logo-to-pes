@@ -6,7 +6,7 @@ Features found in embroidery programs (Brother PE-Design, Hatch, Embrilliance, I
 
 | Feature | What it does | Notes |
 |---|---|---|
-| Thin lines as running / triple (bean) stitch | Fine details sewn as a thin line instead of being widened to a 1 mm satin | Plain stitches, works on any machine |
+| Triple (bean) stitch option | A bolder hand-drawn line for outlines (running stitch for hair lines is already done) | Plain stitches, works on any machine |
 | Appliqué | Placement line, tack-down and satin border so a fabric piece fills a large area | Uses the machine's color stops to pause for placing and trimming the fabric |
 | Print a real-size template | Paper template to position the design on the garment | Runs in the browser only |
 
@@ -16,7 +16,6 @@ Features found in embroidery programs (Brother PE-Design, Hatch, Embrilliance, I
 |---|---|
 | Save as .dst | The SE625 reads .pes, which already works |
 | Bigger hoops (5 × 7, 6 × 10) | Already in the menu for other machines, but larger than the SE625's 4 × 4 field |
-| Multi-hoop splitting | Needs multi-position hoops; the SE625 has the single 4 × 4 hoop |
 | Wireless transfer | The SE625 has no Wi-Fi; designs go by USB |
 | Photo stitch, quilting and decorative fills | Heavy for a browser tool and of little use in a 4 × 4 field |
 | Automatic color sort | Not needed: each color is already sewn in one go, so there is one stop per color |
@@ -40,3 +39,4 @@ Features found in embroidery programs (Brother PE-Design, Hatch, Embrilliance, I
 - Small round parts (eyes, dots, nostrils) are sewn as a small fill instead of disappearing; the color-count menu lists real color counts
 - Fine detail: thin lines are sewn as thin as drawn (narrow satin, or running stitch under 0.5 mm) instead of being widened; faint thin stretches of an outline are followed so it doesn't break; outlines are sewn last, on top; empty margins are trimmed so the design fills the hoop; small flat colors (a tongue) are found; pupils and dots are round; Thicken thin lines is now off by default
 - Multi-position hoop (SA434, 100 × 172 mm, positions 36 mm apart): designs split into one file per position with placement lines; not yet confirmed on a real sew-out. Other repositionable hoops (different spacing) aren't offered yet
+- Show stitch types: the preview can color every stitch by its type (fill, satin, running, underlay, lock, basting) with a key, and Watch it sew names the type being sewn
