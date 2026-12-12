@@ -1946,7 +1946,7 @@ function digitize(p, progress) {
     } else R = or(M, and(dilate(M, W, H, 0.25 / mmpx), later));
     const D = distIn(R, W, H);
     const choice = p.colors[j];
-    const satinMax = choice.mode === 'fill' ? 0 : choice.mode === 'satin' ? 7 : p.satinMax;
+    const satinMax = choice.mode === 'fill' ? 0 : choice.satinMax ?? (choice.mode === 'satin' ? 7 : p.satinMax);
     const half = satinMax / 2 / mmpx;
     const thick = openMask(R, W, H, half, D);
     // the fill's shape comes from rounding the colour off at the satin width, which also
@@ -1973,7 +1973,7 @@ function digitize(p, progress) {
     b.travel = { mask: tm, W, H, mmpx };
     let st0 = b.cmds.length;
     if (nCount) {
-      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: choice.underlay || p.underlay || 'normal' });
+      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? (p.fineSatin ? 0.30 : 0.5) : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: choice.underlay || p.underlay || 'normal' });
       const r = orderNetworks(blocks, cur);
       for (const s of r.seqs) b.points(s);
       if (r.seqs.length) cur = b.cur;

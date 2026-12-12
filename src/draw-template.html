@@ -357,6 +357,7 @@ details summary { cursor: pointer; font-weight: 700; }
           <select id="machine"><option value="se625">Brother SE625 · 4 × 4 in</option><option value="other" id="otherMachine">Other machine</option></select>
           <select id="hoop">
             <option value="100x100" data-t="hoop4">4 × 4 in (100 × 100 mm), fits the SE625</option>
+            <option value="60x20" data-t="hoopSmall">1 × 2.5 in (SA431 / EF61) — 60 × 20 mm</option>
             <option value="100x172" data-t="hoopMulti">4 × 6¾ in multi-position (SA434), fits the SE625, sewn in parts</option>
             <option value="130x180" data-t="hoop5">5 × 7 in (130 × 180 mm), bigger machines only</option>
             <option value="160x260" data-t="hoop6">6 × 10 in (160 × 260 mm), bigger machines only</option>
@@ -435,7 +436,8 @@ details summary { cursor: pointer; font-weight: 700; }
           <span class="hint" data-t="densityHint">If the fabric shows through, move this toward Denser.</span>
         </div>
         <label class="radio"><input type="checkbox" id="bean"><span id="beanLabel">Triple (bean) stitch on fine running lines</span></label><label class="radio"><input type="checkbox" id="preserveSmall" checked><span id="preserveLabel">Keep small color details</span></label><div class="field"><label for="drawAngle" id="drawAngleLabel">Fill direction (degrees)</label><input type="range" id="drawAngle" min="0" max="175" step="5" value="45"><output id="drawAngleValue">45°</output></div>
-        <label class="radio" for="satinOn"><input type="checkbox" id="satinOn" checked><span data-t="satinOn">Sew narrow parts in satin</span><small data-t="satinOnHint">Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.</small></label>
+        <label class="radio"><input type="checkbox" id="fineSatin"><span data-t="fineSatin">Fine satin (down to about 0.30 mm; test first)</span></label>
+        <div class="field"><label for="satinMax" id="satinMaxLabel">Maximum satin width (mm)</label><input id="satinMax" type="number" min=".5" max="7" step=".1" value="4.5"></div><label class="radio" for="satinOn"><input type="checkbox" id="satinOn" checked><span data-t="satinOn">Sew narrow parts in satin</span><small data-t="satinOnHint">Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.</small></label>
         <label class="radio" for="basting"><input type="checkbox" id="basting"><span data-t="basting">Basting box</span><small data-t="bastingHint">Sews a box of long stitches first to hold the fabric and stabilizer. Use any thread and pull it out when you're done.</small></label>
         <span class="chip idle" id="status" role="status"></span>
         <details id="studioTools" style="border:1px solid var(--line);padding:10px;border-radius:10px"><summary data-studio="studio">Advanced embroidery studio</summary><div style="display:grid;gap:8px;margin-top:10px">
@@ -493,7 +495,7 @@ const T = {
     tip_fleece: 'Cut-away stabilizer, plus water-soluble topping on top.',
     satinOn: 'Sew narrow parts in satin', satinOnHint: 'Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.',
     basting: 'Basting box', bastingHint: "Sews a box of long stitches first to hold the fabric and stabilizer. Use any thread and pull it out when you're done.",
-    hoop4: '4 × 4 in (100 × 100 mm), fits the SE625', hoopMulti: '4 × 6¾ in multi-position (SA434), fits the SE625, sewn in parts',
+    hoopSmall: '1 × 2.5 in (SA431 / EF61) — 60 × 20 mm', fineSatin:'Fine satin (down to about 0.30 mm; test first)', hoop4: '4 × 4 in (100 × 100 mm), fits the SE625', hoopMulti: '4 × 6¾ in multi-position (SA434), fits the SE625, sewn in parts',
     multiNote: 'Multi-position hoop: draw inside the dashed box (90 × 162 mm). When you download, it is split into one file per hoop position, sewn in number order without unhooping. Each part starts with two gray placement lines at its sides: they should run along the last part\'s lines. Pull them out at the end.',
     multiIntro: 'Split for the 4 × 6¾ in multi-position hoop (SA434).',
     multi1: "Hoop the fabric once in the multi-position hoop. Don't unhoop it until every part is sewn.",
@@ -583,7 +585,7 @@ const T = {
     tip_fleece: 'Entretela recortable, y film soluble encima.',
     satinOn: 'Bordar las partes delgadas en satín', satinOnHint: 'El satín es liso y en relieve, lo habitual para bordes, líneas y letras. Desactívalo para rellenar todo con la misma puntada plana; las líneas de menos de 1,5 mm pueden verse irregulares en relleno.',
     basting: 'Caja de hilván', bastingHint: 'Borda primero una caja de puntadas largas para sujetar la tela y la entretela. Usa cualquier hilo y quítala al terminar.',
-    hoop4: '4 × 4 in (100 × 100 mm), para la SE625', hoopMulti: '4 × 6¾ in multiposición (SA434), para la SE625, se borda por partes',
+    hoopSmall: '1 × 2,5 pulg. (SA431 / EF61) — 60 × 20 mm', fineSatin:'Satén fino (desde aprox. 0,30 mm; prueba primero)', hoop4: '4 × 4 in (100 × 100 mm), para la SE625', hoopMulti: '4 × 6¾ in multiposición (SA434), para la SE625, se borda por partes',
     multiNote: 'Bastidor multiposición: dibuja dentro del recuadro punteado (90 × 162 mm). Al descargar se divide en un archivo por posición del bastidor, que se bordan en orden sin sacar la tela. Cada parte empieza con dos líneas grises de colocación a los lados: deben ir por el mismo camino que las de la parte anterior. Sácalas al final.',
     multiIntro: 'Dividido para el bastidor multiposición de 4 × 6¾ in (SA434).',
     multi1: 'Pon la tela una sola vez en el bastidor multiposición. No la saques hasta bordar todas las partes.',
@@ -670,7 +672,7 @@ const $ = id => document.getElementById(id);
 /* Brother thread colours (names as the machine shows them) */
 const PALETTE = [20, 29, 5, 28, 12, 13, 14, 54, 3, 32, 2, 1, 55, 7, 43, 26, 24, 39, 16, 47].map(i => Emb.PEC_PALETTE[i]);
 // [sewing width, height, distance between positions of a multi-position hoop]
-const HOOPS = { '100x100': [100, 100], '100x172': [100, 172, 36], '130x180': [130, 180], '160x260': [160, 260] };
+const HOOPS = { '60x20': [60,20], '100x100': [100, 100], '100x172': [100, 172, 36], '130x180': [130, 180], '160x260': [160, 260] };
 const PXMM = 8;                         // canvas pixels per mm
 
 const st = {
@@ -1734,6 +1736,7 @@ function applyFabric(key, setLines) {
   if (st.result && !st.stale) { st.stale = true; markStale(); }
 }
 $('fabricType').onchange = e => applyFabric(e.target.value, true);
+$('fineSatin').onchange=$('satinMax').onchange=()=>{ if(st.result&&!st.stale){st.stale=true;markStale();} };
 $('satinOn').onchange = e => { st.satinOn = e.target.checked; if (st.result && !st.stale) { st.stale = true; markStale(); } };
 $('basting').onchange = e => { st.basting = e.target.checked; if (st.result && !st.stale) { st.stale = true; markStale(); } };
 
@@ -1777,7 +1780,7 @@ $('size').oninput = e => { st.size = +e.target.value; $('sizeV').textContent = s
 $('tsize').oninput = e => setTextOpt('size', +e.target.value);
 $('m-outline').onclick = () => { st.filled = false; $('m-outline').setAttribute('aria-pressed', true); $('m-filled').setAttribute('aria-pressed', false); };
 $('m-filled').onclick = () => { st.filled = true; $('m-outline').setAttribute('aria-pressed', false); $('m-filled').setAttribute('aria-pressed', true); };
-$('hoop').onchange = e => { commitSel(); snapshot(); setHoop(e.target.value, true); st.undo = []; st.redo = []; updateUndo(); changed(); };
+$('hoop').onchange = e => { if(e.target.value==='60x20'&&st.hoop!=='60x20'&&(st.used.size||st.layers.length||st.sel)&&!confirm(lang==='es'?'El bastidor pequeño puede recortar el dibujo. Guarda el proyecto primero. ¿Continuar?':'The smaller hoop may crop existing drawings. Save your project first. Continue?')){e.target.value=st.hoop;return;} commitSel(); snapshot(); setHoop(e.target.value, true); st.undo = []; st.redo = []; updateUndo(); changed(); };
 $('fabric').oninput = e => { st.fabric = e.target.value; stage.style.background = st.fabric; render(); };
 $('grid').onchange = e => { st.grid = e.target.checked; drawOverlay(); };
 function showDensity() { $('densityV').textContent = t('densityV', st.lines.toLocaleString(lang === 'es' ? 'es-CO' : 'en-US', { minimumFractionDigits: 1 }), (1 / st.lines).toFixed(2)); }
@@ -1900,7 +1903,7 @@ function makeStitches() {
   const params = {
     rgba: ctx.getImageData(0, 0, W, H).data, W, H, mmpx, blurPx: 0,
     colors: colors.map(cc => ({ rgb: [(cc >> 16) & 255, (cc >> 8) & 255, cc & 255], stitch: true, thread: cc })),
-    order: colors.map((_, i) => i), angle: +$('drawAngle').value, bean: $('bean').checked, satinMax: st.satinOn ? 4.5 : 0,
+    order: colors.map((_, i) => i), angle: +$('drawAngle').value, bean: $('bean').checked, satinMax: st.satinOn ? Math.max(.5,Math.min(7,+$('satinMax').value||4.5)) : 0, fineSatin:$('fineSatin').checked,
     density: 1 / st.lines, satinSpacing: Math.min(0.5, Math.max(0.25, 1 / st.lines + 0.05)),
     pull: Emb.FABRICS[st.fabricKey].pull, fillPull: Emb.FABRICS[st.fabricKey].fillPull, underlay: Emb.FABRICS[st.fabricKey].underlay,
     basting: st.basting && !!HOOPS[st.hoop][2] && !($('splitImported').checked && st.layers.length), fine: true,
@@ -2293,6 +2296,7 @@ function showQuality(result, hw, hh, multi) {
   return q.ok;
 }
 function applyLang() {
+ $('satinMaxLabel').textContent=lang==='es'?'Ancho máximo de satén (mm)':'Maximum satin width (mm)';
   $('threadReliefLabel').textContent=lang==='es'?'Vista de relieve del hilo':'Thread relief preview';
   studioLang();
   $('machineLabel').textContent=lang==='es'?'Máquina de bordado':'Embroidery machine'; $('otherMachine').textContent=lang==='es'?'Otra máquina':'Other machine'; $('printTemplate').textContent=lang==='es'?'Imprimir plantilla a tamaño real':'Print actual-size template';
@@ -2462,6 +2466,7 @@ function takeHandoff() {
   if (h.fabricKey && Emb.FABRICS[h.fabricKey]) { $('fabricType').value = h.fabricKey; applyFabric(h.fabricKey, false); }
   if (h.lines) { st.lines = h.lines; $('density').value = h.lines; showDensity(); }
   if (h.basting) { st.basting = true; $('basting').checked = true; }
+  $('fineSatin').checked=!!h.fineSatin;if(Number.isFinite(h.satinMax))$('satinMax').value=Math.max(.5,Math.min(7,h.satinMax));
   if (h.satinOn === false) { st.satinOn = false; $('satinOn').checked = false; }
   const im = new Image();
   im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); placeLayer(c, h.used || [], h.used || null); };
@@ -2519,7 +2524,7 @@ function addStudioLayer(r,name){closeText(true);commitSel();const L=studioLayer(
 function objectDigitize(cv,cfg,palette){
  const W=cv.width,H=cv.height,rgba=cv.getContext('2d').getImageData(0,0,W,H).data;if(!palette.length)throw Error('empty');
  const colors=palette.map(cc=>({rgb:[cc>>16&255,cc>>8&255,cc&255],stitch:true,thread:cc,...cfg}));
- return Emb.digitize({rgba,W,H,mmpx:1/PXMM,blurPx:0,colors,order:colors.map((_,k)=>k),angle:cfg.angle,satinMax:4.5,density:cfg.density,satinSpacing:.4,pull:Emb.FABRICS[st.fabricKey].pull,fillPull:Emb.FABRICS[st.fabricKey].fillPull,underlay:cfg.underlay,fine:true});}
+ return Emb.digitize({rgba,W,H,mmpx:1/PXMM,blurPx:0,colors,order:colors.map((_,k)=>k),angle:cfg.angle,satinMax:Math.max(.5,Math.min(7,+$('satinMax').value||4.5)),fineSatin:$('fineSatin').checked,density:cfg.density,satinSpacing:.4,pull:Emb.FABRICS[st.fabricKey].pull,fillPull:Emb.FABRICS[st.fabricKey].fillPull,underlay:cfg.underlay,fine:true});}
 $('makeObject').onclick=()=>{if(st.busy)return note(tx('busy'));const q=st.sel;if(!q)return note(tx('select'));const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(q.w));cv.height=Math.max(1,Math.round(q.h));
  if(q.img)cv.getContext('2d').drawImage(q.img,0,0);else cv.getContext('2d').drawImage(paint,q.x,q.y,q.w,q.h,0,0,cv.width,cv.height);
  try{const cfg=studioSettings(),palette=[...st.used];if(q.txt&&!palette.includes(q.txt.color))palette.push(q.txt.color);if(q.imp)for(const c of impSewn(q.imp))if(c.stitch&&!palette.includes(c.thread))palette.push(c.thread);
@@ -2533,7 +2538,7 @@ $('addNative').onclick=()=>{try{addStudioLayer(Emb.nativeLettering($('nativeText
 $('addApplique').onclick=()=>{try{addStudioLayer(Emb.appliqueRect(+$('appliqueW').value,+$('appliqueH').value,st.color,+$('appliqueBorder').value),lang==='es'?'Aplicación':'Appliqué');}catch(err){failStudio();}};
 $('splitImported').onchange=changed;
 function saveProjectBlob(data,name){const u=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}
-$('saveProject').onclick=()=>{if(st.busy)return note(tx('busy'));closeText(true);commitSel();const p={version:1,hoop:st.hoop,paint:paint.toDataURL('image/png'),layers:st.layers,used:[...st.used],order:st.order,fabric:st.fabric,fabricKey:st.fabricKey,lines:st.lines,basting:st.basting,satinOn:st.satinOn,bean:$('bean').checked,angle:+$('drawAngle').value,splitImported:$('splitImported').checked};saveProjectBlob(JSON.stringify(p),'drawing.embproj');note(tx('saved'));};
+$('saveProject').onclick=()=>{if(st.busy)return note(tx('busy'));closeText(true);commitSel();const p={version:1,hoop:st.hoop,paint:paint.toDataURL('image/png'),layers:st.layers,used:[...st.used],order:st.order,fabric:st.fabric,fabricKey:st.fabricKey,lines:st.lines,basting:st.basting,satinOn:st.satinOn,satinMax:+$('satinMax').value,fineSatin:$('fineSatin').checked,bean:$('bean').checked,angle:+$('drawAngle').value,splitImported:$('splitImported').checked};saveProjectBlob(JSON.stringify(p),'drawing.embproj');note(tx('saved'));};
 $('loadProject').onclick=()=>$('projectFile').click();
 $('projectFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f||st.busy)return;try{
  if(f.size>35e6)throw Error('size');const p=JSON.parse(await f.text());const finite=v=>typeof v==='number'&&Number.isFinite(v);
@@ -2542,7 +2547,7 @@ $('projectFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value=
  const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=reject;im.src=p.paint;});const [w,h]=HOOPS[p.hoop];if(im.width!==w*PXMM||im.height!==h*PXMM)throw Error('canvas');if(st.busy)throw Error('busy');
  closeText(false);st.sel=null;st.objects=[];st.layers=[];st.undo=[];st.redo=[];st.layerSel=-1; if(w>100)$('machine').value='other';updateMachineOptions();$('hoop').value=p.hoop;setHoop(p.hoop,false);pctx.drawImage(im,0,0);st.layers=p.layers;st.used=new Set(p.used);st.order=Array.isArray(p.order)?p.order.filter(c=>st.used.has(c)):null;
  if(/^#[0-9a-f]{6}$/i.test(p.fabric)){st.fabric=p.fabric;$('fabric').value=p.fabric;stage.style.background=p.fabric;}if(Object.hasOwn(Emb.FABRICS,p.fabricKey)){$('fabricType').value=p.fabricKey;applyFabric(p.fabricKey,false);}
- st.lines=Math.max(2,Math.min(5,+p.lines||3.3));$('density').value=st.lines;showDensity();st.basting=!!p.basting;$('basting').checked=st.basting;st.satinOn=p.satinOn!==false;$('satinOn').checked=st.satinOn;$('bean').checked=!!p.bean;$('drawAngle').value=Math.max(0,Math.min(175,+p.angle||0));$('drawAngleValue').textContent=$('drawAngle').value+'°';$('splitImported').checked=!!p.splitImported;
+ st.lines=Math.max(2,Math.min(5,+p.lines||3.3));$('density').value=st.lines;showDensity();st.basting=!!p.basting;$('basting').checked=st.basting;st.satinOn=p.satinOn!==false;$('satinOn').checked=st.satinOn;$('satinMax').value=Math.max(.5,Math.min(7,+p.satinMax||4.5));$('fineSatin').checked=!!p.fineSatin;$('bean').checked=!!p.bean;$('drawAngle').value=Math.max(0,Math.min(175,+p.angle||0));$('drawAngleValue').textContent=$('drawAngle').value+'°';$('splitImported').checked=!!p.splitImported;
  st.result=null;st.parts=null;sim.load(null);changed();drawLayers();drawOverlay();updateUndo();renderResults();note(tx('opened'));
  }catch(err){console.error(err);failStudio();}};
 $('vectorFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f||st.busy)return;let svg=null;try{if(f.size>1e6)throw Error('size');const doc=new DOMParser().parseFromString(await f.text(),'image/svg+xml'),root=doc.documentElement;if(root.localName!=='svg')throw Error('svg');
