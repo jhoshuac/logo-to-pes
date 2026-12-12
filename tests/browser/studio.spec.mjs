@@ -79,3 +79,15 @@ test('quick converter builds three variants from local bitmap',async({page})=>{
  const dl2=page.waitForEvent('download');await buttons.nth(1).click();expect((await dl2).suggestedFilename()).toBe('balanced.pes');
  for(let i=0;i<3;i++)await expect(buttons.nth(i)).toBeEnabled();
 });
+
+test('background editor preserves enclosed white and restores erased pixels',async({page})=>{
+ await page.goto('/v2/quick/');const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=100;const x=c.getContext('2d');x.fillStyle='#f6f6f6';x.fillRect(0,0,100,100);x.fillStyle='#000';x.fillRect(20,20,60,60);x.fillStyle='#fff';x.fillRect(24,24,52,52);return c.toDataURL('image/png').split(',')[1];});
+ await page.locator('#artwork').setInputFiles({name:'white-logo.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await page.locator('#editBackground').click();await expect(page.locator('#backgroundEditor')).toBeVisible();
+ const pixel=(x,y)=>page.locator('#bgPreview').evaluate((c,p)=>Array.from(c.getContext('2d').getImageData(...p,1,1).data),[x,y]);
+ expect((await pixel(0,0))[3]).toBe(0);expect(await pixel(50,50)).toEqual([255,255,255,255]);
+ await page.locator('#bgModeerase').click();const cv=page.locator('#bgPreview'),b=await cv.boundingBox();await cv.click({position:{x:b.width/2,y:b.height/2}});expect((await pixel(50,50))[3]).toBe(0);
+ await page.locator('#bgModekeep').click();await cv.click({position:{x:b.width/2,y:b.height/2}});expect((await pixel(50,50))[3]).toBe(255);
+ await page.locator('#bgUse').click();await expect(page.locator('#backgroundEditor')).toHaveCount(0);await expect(page.locator('#restoreOriginal')).toBeEnabled();
+ const alpha=await page.locator('#source').evaluate(async im=>{await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);return [x.getImageData(0,0,1,1).data[3],x.getImageData(50,50,1,1).data[3]];});expect(alpha).toEqual([0,255]);
+ await page.locator('#compare').click();await expect(page.locator('#results .card')).toHaveCount(3,{timeout:30000});
+});
