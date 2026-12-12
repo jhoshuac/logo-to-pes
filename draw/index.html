@@ -432,6 +432,7 @@ details summary { cursor: pointer; font-weight: 700; }
           <div class="scale"><span data-t="lighter">Lighter</span><span data-t="denser">Denser, covers more</span></div>
           <span class="hint" data-t="densityHint">If the fabric shows through, move this toward Denser.</span>
         </div>
+        <label class="radio"><input type="checkbox" id="bean"><span id="beanLabel">Triple (bean) stitch on fine running lines</span></label><label class="radio"><input type="checkbox" id="preserveSmall" checked><span id="preserveLabel">Keep small color details</span></label><div class="field"><label for="drawAngle" id="drawAngleLabel">Fill direction (degrees)</label><input type="range" id="drawAngle" min="0" max="175" step="5" value="45"><output id="drawAngleValue">45°</output></div>
         <label class="radio" for="satinOn"><input type="checkbox" id="satinOn" checked><span data-t="satinOn">Sew narrow parts in satin</span><small data-t="satinOnHint">Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.</small></label>
         <label class="radio" for="basting"><input type="checkbox" id="basting"><span data-t="basting">Basting box</span><small data-t="bastingHint">Sews a box of long stitches first to hold the fabric and stabilizer. Use any thread and pull it out when you're done.</small></label>
         <span class="chip idle" id="status" role="status"></span>
@@ -448,7 +449,8 @@ details summary { cursor: pointer; font-weight: 700; }
             <span class="hint" data-t="orderTitle">Thread order on the machine:</span>
             <div class="order" id="order"></div>
           </div>
-          <button class="btn primary" id="download" type="button" disabled data-t="download">Download .pes</button>
+          <div id="qualityReport" hidden role="status" style="padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:13px;line-height:1.5"></div>
+        <button class="btn primary" id="download" type="button" disabled data-t="download">Download .pes</button>
           <p class="msg" id="dlmsg" role="status"></p>
         </div>
         <p class="hint" data-t="centerNote">The machine centers the design in the hoop, wherever you drew it.</p>
@@ -855,6 +857,14 @@ function runLine(xy, len) {
   }
   return res;
 }
+// A bean stitch repeats each segment forward, back, forward.
+function beanLine(xy, len) {
+  const pts = runLine(xy, len);
+  if (!pts.length) return pts;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) out.push(pts[i], pts[i-1], pts[i]);
+  return out;
+}
 function satinPath(xy, w, pull, base, fine) {
   let wmax = 0; for (const v of w) wmax = Math.max(wmax, v);
   base = base || 0.4;                       // peak-to-peak distance between zigzags, mm
@@ -1152,7 +1162,7 @@ function networkBlocks(sk, D, W, H, mmpx, opt) {
       const list = adj.get(f.u);
       if (f.i >= list.length) {
         stack.pop();
-        if (f.back) out.push(...(f.back.run ? tagK(runLine(f.back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(f.back.xy, f.back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
+        if (f.back) out.push(...(f.back.run ? tagK((opt.bean ? beanLine : runLine)(f.back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(f.back.xy, f.back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
         continue;
       }
       const ei = list[f.i++];
@@ -1162,10 +1172,10 @@ function networkBlocks(sk, D, W, H, mmpx, opt) {
       let v, fxy, fw;
       if (e.a === f.u) { v = e.b; fxy = e.xy; fw = e.w; }
       else { v = e.a; fxy = e.xy.slice().reverse(); fw = e.w.slice().reverse(); }
-      out.push(...(e.run ? tagK(runLine(fxy, opt.runLen || 1.8), 'run') : tagK(underlayPath(fxy, fw, opt.underlay), 'underlay')));
+      out.push(...(e.run ? tagK((opt.bean ? beanLine : runLine)(fxy, opt.runLen || 1.8), 'run') : tagK(underlayPath(fxy, fw, opt.underlay), 'underlay')));
       const back = { xy: fxy.slice().reverse(), w: fw.slice().reverse(), run: e.run };
       if (!vis.has(v)) { vis.add(v); stack.push({ u: v, i: 0, back }); }
-      else out.push(...(e.run ? tagK(runLine(back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(back.xy, back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
+      else out.push(...(e.run ? tagK((opt.bean ? beanLine : runLine)(back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(back.xy, back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
     }
     return out;
   }
@@ -1516,7 +1526,8 @@ class Builder {
     return exposed <= 1.5;
   }
   jump(q) {
-    if (this.cur && hyp(q, this.cur) < 1.5) { this.stitch(q); return; }
+    // Even short jumps may cross an intentional gap. Only stitch a proven safe route.
+    if (this.cur && hyp(q, this.cur) < 0.01) return;
     if (this.canTravel(q)) { for (const z of runPath([this.cur, q], 2.5).slice(1)) { z.k = 'travel'; this.stitch(z); } this.hidden++; return; }
     if (this.cur && !this.needTie) { this.tie(this.cur); this.cmd(TRIM); this.trims++; }
     this.abs(JUMP, q);
@@ -2382,7 +2393,9 @@ function digitize(p, progress) {
       for (let i = 0; i < N; i++) if (!M[i] && later[i] && dM[i] <= u && dM[i] + marg <= dU[i]) R[i] = 1;
     } else R = or(M, and(dilate(M, W, H, 0.25 / mmpx), later));
     const D = distIn(R, W, H);
-    const half = p.satinMax / 2 / mmpx;
+    const choice = p.colors[j];
+    const satinMax = choice.mode === 'fill' ? 0 : p.satinMax;
+    const half = satinMax / 2 / mmpx;
     const thick = openMask(R, W, H, half, D);
     // the fill's shape comes from rounding the colour off at the satin width, which also
     // rounds off the square end of a wide shape (a leg) and leaves it bare. Finer rounding,
@@ -2395,7 +2408,7 @@ function digitize(p, progress) {
     const sk = thin(R, W, H);
     const narrowSk = new Uint8Array(N);
     let nCount = 0;
-    for (let i = 0; i < N; i++) if (sk[i] && 2 * D[i] * mmpx < p.satinMax && !inner[i]) { narrowSk[i] = 1; nCount++; }
+    for (let i = 0; i < N; i++) if (sk[i] && 2 * D[i] * mmpx < satinMax && !inner[i]) { narrowSk[i] = 1; nCount++; }
 
     if (threads.length) b.colorChange();
     threads.push(p.colors[j].thread);
@@ -2407,7 +2420,7 @@ function digitize(p, progress) {
     b.travel = { mask: tm, W, H, mmpx };
     let st0 = b.cmds.length;
     if (nCount) {
-      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: p.satinMax, extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
+      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
       const r = orderNetworks(blocks, cur);
       for (const s of r.seqs) b.points(s);
       if (r.seqs.length) cur = b.cur;
@@ -2455,7 +2468,7 @@ function digitize(p, progress) {
     while (left.length) {
       left.sort((c1, c2) => boxDist(c1, cur, mmpx) - boxDist(c2, cur, mmpx));
       const c = left.shift();
-      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
+      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: Number.isFinite(choice.angle) ? choice.angle : p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
       b.seq(r.seq);
       cur = b.cur || cur;
     }
@@ -2660,6 +2673,52 @@ function nearestIndex(color, values) {
   return best;
 }
 function brotherName(color) { return PEC_NAMES[nearestIndex(color, PEC_PALETTE)]; }
+function pecThreadIndices(threads) {
+  const pal = PEC_PALETTE.slice(), assigned = new Map();
+  for (const t of threads) {
+    if (assigned.has(t)) continue;
+    let idx = nearestIndex(t, pal);
+    if (idx === null) idx = nearestIndex(t, PEC_PALETTE);
+    else pal[idx] = null;
+    assigned.set(t, idx);
+  }
+  return threads.map(t => assigned.get(t));
+}
+function exportThreadNames(threads) { return pecThreadIndices(threads).map(i => PEC_NAMES[i]); }
+
+// Validate the FINAL machine commands, not the nominal image size.
+// Dimensions are in 0.1 mm in finished results. For a multi-position hoop,
+// every exported part must fit a 100 mm field independently.
+function inspectDesign(result, width, height) {
+  const errors = new Set(), warnings = new Set();
+  let stitches = 0, threadMM = 0, short = 0, jumps = 0;
+  const parts = result && result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  for (const part of parts) {
+    if (!part || part.error || !part.cmds || !part.cmds.some(c => c[2] === STITCH)) { errors.add('empty'); continue; }
+    const maxW = parts.length > 1 ? 100 : width, maxH = parts.length > 1 ? 100 : height;
+    const ext = bounds(part.cmds);
+    if (ext[2] - ext[0] > maxW * 10 + 1e-6 || ext[3] - ext[1] > maxH * 10 + 1e-6) errors.add('size');
+    if (part.cmds[part.cmds.length-1][2] !== END) errors.add('commands');
+    let prev = [0,0], changes = 0, block = 0, sections = 0, kind = -1;
+    for (const c of part.cmds) {
+      if (!Number.isInteger(c[0]) || !Number.isInteger(c[1]) || ![STITCH,JUMP,TRIM,END,COLOR_CHANGE].includes(c[2])) errors.add('commands');
+      const dx = c[0]-prev[0], dy = c[1]-prev[1], len = Math.hypot(dx,dy)/10;
+      if (c[2] === STITCH || c[2] === JUMP) {
+        if (dx < -2048 || dx > 2047 || dy < -2048 || dy > 2047) errors.add('movement');
+        if (c[2] === STITCH) { stitches++; threadMM += len; if (len > 12) errors.add('movement'); if (len > 0 && len < 0.3 && c[3] !== 'tie') short++; }
+        else jumps++;
+      }
+      if (c[2] === COLOR_CHANGE) changes++;
+      if (c[2] !== kind) { kind = c[2]; block = 0; if (kind === STITCH || kind === JUMP) sections++; }
+      if (c[2] === STITCH && ++block > 65535) errors.add('format');
+      prev = c;
+    }
+    if (sections > 65535 || !part.threads || part.threads.length > 255 || part.threads.length !== changes + 1) errors.add('format');
+  }
+  if (short > 20 && short > stitches * 0.02) warnings.add('short');
+  if (parts.length > 1) warnings.add('multi');
+  return { ok: errors.size === 0, errors: [...errors], warnings: [...warnings], stitches, jumps, threadMM, short };
+}
 
 class ByteWriter {
   constructor() { this.buf = new Uint8Array(1 << 16); this.pos = 0; }
@@ -2731,12 +2790,7 @@ function writePec(w, cmds, threads, name) {
   w.bytes([32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 0xff, 0x00]);
   w.u8(6); w.u8(38);
   // unique palette
-  const pal = PEC_PALETTE.slice();
-  const chart = new Array(PEC_PALETTE.length).fill(null);
-  const uniq = [];
-  for (const t of threads) if (!uniq.includes(t)) uniq.push(t);
-  for (const t of uniq) { const idx = nearestIndex(t, pal); if (idx === null) break; pal[idx] = null; chart[idx] = t; }
-  const list = threads.map(t => nearestIndex(t, chart));
+  const list = pecThreadIndices(threads);
   const count = list.length;
   if (count) { w.bytes(Array(12).fill(32)); w.bytes([count - 1].concat(list)); }
   else w.bytes([0x20, 0x20, 0x20, 0x20, 0x64, 0x20, 0x00, 0x20, 0x00, 0x20, 0x20, 0x20, 0xff]);
@@ -2857,27 +2911,30 @@ function readPES(bytes) {
   const count = cc === 0xff ? 1 : cc + 1;
   const colorIdx = Array.from(u8.subarray(p0 + 49, p0 + 49 + count));
   const blockLen = u8[p0 + 514] | (u8[p0 + 515] << 8) | (u8[p0 + 516] << 16);
-  const end = Math.min(u8.length, p0 + 512 + blockLen);
+  const end = p0 + 512 + blockLen;
+  if (blockLen < 17 || end > u8.length) throw new Error('broken-pes');
   const s7 = b => (b > 63 ? b - 128 : b);
   const s12 = b => { b &= 0xfff; return b > 0x7ff ? b - 0x1000 : b; };
   const cmds = [];
-  let i = p0 + 528, x = 0, y = 0;
+  let i = p0 + 528, x = 0, y = 0, ended = false;
   while (i < end) {
     const v1 = u8[i], v2 = u8[i + 1];
-    if (v1 === 0xff || v2 === undefined) break;
-    if (v1 === 0xfe && v2 === 0xb0) { cmds.push([x, y, COLOR_CHANGE]); i += 3; continue; }
+    if (v1 === 0xff) { ended = true; break; }
+    if (i + 1 >= end) throw new Error('broken-pes');
+    if (v1 === 0xfe && v2 === 0xb0) { if (i + 2 >= end) throw new Error('broken-pes'); cmds.push([x, y, COLOR_CHANGE]); i += 3; continue; }
     let jump = false, trim = false, dx, dy;
     if (v1 & 0x80) { if (v1 & 0x20) trim = true; if (v1 & 0x10) jump = true; dx = s12((v1 << 8) | v2); i += 2; }
     else { dx = s7(v1); i += 1; }
     const w1 = u8[i];
-    if (w1 === undefined) break;
+    if (i >= end || w1 === undefined || ((w1 & 0x80) && i + 1 >= end)) throw new Error('broken-pes');
     if (w1 & 0x80) { if (w1 & 0x20) trim = true; if (w1 & 0x10) jump = true; dy = s12((w1 << 8) | u8[i + 1]); i += 2; }
     else { dy = s7(w1); i += 1; }
     if (trim && !jump) cmds.push([x, y, TRIM]);
     x += dx; y += dy;
     cmds.push([x, y, (jump || trim) ? JUMP : STITCH]);
   }
-  // drop colour changes that come before any stitch, and trailing ones
+  if (!ended) throw new Error('broken-pes');
+  // drop trailing non-stitch commands
   while (cmds.length && cmds[cmds.length - 1][2] !== STITCH) cmds.pop();
   const blocks = cmds.filter(c => c[2] === COLOR_CHANGE).length + 1;
   const threads = [];
@@ -2951,7 +3008,7 @@ const FABRICS = {
   fleece: { lines: 3.6, pull: 0.3, fillPull: 0.25, underlay: 'heavy' }
 };
 
-const Emb = { readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
+const Emb = { inspectDesign, exportThreadNames, readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { beanLine, thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
 if (typeof module !== 'undefined' && module.exports) module.exports = Emb;
 root.Emb = Emb;
 
@@ -4507,7 +4564,7 @@ function makeStitches() {
   if (rendering) { setStatus('busy', t('busy')); setTimeout(makeStitches, 150); return; }
   commitSel();
   const counts = colorCounts();
-  const minPx = 1.0 * PXMM * PXMM;                  // ignore colours covering under ~1 mm²
+  const minPx = ($('preserveSmall').checked ? 0.15 : 1.0) * PXMM * PXMM;                  // ignore colours covering under ~1 mm²
   let colors = [...counts.entries()].filter(([, n]) => n >= minPx).map(([c]) => c);
   if (!colors.length && !st.layers.length) { setStatus('bad', t('empty')); return; }
   if (!colors.length) { st.jobId++; finishResult(null); return; }
@@ -4528,17 +4585,17 @@ function makeStitches() {
   const params = {
     rgba: ctx.getImageData(0, 0, W, H).data, W, H, mmpx, blurPx: 0,
     colors: colors.map(cc => ({ rgb: [(cc >> 16) & 255, (cc >> 8) & 255, cc & 255], stitch: true, thread: cc })),
-    order: colors.map((_, i) => i), angle: 45, satinMax: st.satinOn ? 4.5 : 0,
+    order: colors.map((_, i) => i), angle: +$('drawAngle').value, bean: $('bean').checked, satinMax: st.satinOn ? 4.5 : 0,
     density: 1 / st.lines, satinSpacing: Math.min(0.5, Math.max(0.25, 1 / st.lines + 0.05)),
     pull: Emb.FABRICS[st.fabricKey].pull, fillPull: Emb.FABRICS[st.fabricKey].fillPull, underlay: Emb.FABRICS[st.fabricKey].underlay,
-    basting: false, fine: true,
+    basting: st.basting && !!HOOPS[st.hoop][2], fine: true,
     split: HOOPS[st.hoop][2] ? { sep: HOOPS[st.hoop][2], field: 100 } : null
   };
-  st.busy = true; setStatus('busy', t('busy')); $('make').disabled = true;
+  st.busy = true; setStatus('busy', t('busy')); $('make').disabled = true; $('download').disabled = true;
   const id = ++st.jobId;
   const done = res => {
     st.busy = false; $('make').disabled = false;
-    if (id !== st.jobId) return;
+    if (id !== st.jobId) { setStatus('idle', t('stale')); return; }
     finishResult(res);
   };
   const fail = m => { st.busy = false; $('make').disabled = false; console.error(m); setStatus('bad', t('failed')); };
@@ -4554,7 +4611,7 @@ function finishResult(drawRes) {
   if (drawRes && drawRes.parts && drawRes.parts.length > 1) { finishParts(drawRes); return; }
   const parts = st.layers.map(L => ({ kind: 'layer', name: L.name, threads: L.threads, cmds: L.cmds.map(([x, y, c]) => { const q = layerPoint(L, x, y); return [q[0], q[1], c]; }) }));
   if (drawRes && drawRes.cmds.length) parts.push({ kind: 'drawing', name: '', threads: drawRes.threads, cmds: drawRes.cmds.map(([x, y, c, k]) => [x / 10 + drawRes.offset[0], y / 10 + drawRes.offset[1], c, k]) });
-  const res = Emb.mergeDesigns(parts, { basting: st.basting });
+  const res = Emb.mergeDesigns(parts, { basting: st.basting && !(drawRes && drawRes.basting) });
   if (!res || !res.cmds.length) { st.result = null; sim.load(null); setStatus('bad', t('empty')); return; }
   st.result = res; st.stale = false; sim.load(res);
   setStatus('good', t('done'));
@@ -4569,7 +4626,8 @@ function finishParts(drawRes) {
   const home = layerPts.map(({ cmds }) => {
     const xs = [], ys = [];
     for (const c of cmds) if (c[2] === Emb.STITCH) { xs.push(c[0]); ys.push(c[1]); }
-    const x0 = Math.min(...xs) - hw / 2, x1 = Math.max(...xs) - hw / 2, y0 = Math.min(...ys) - hh / 2, y1 = Math.max(...ys) - hh / 2;
+    const ext = cmds.reduce((b,c)=>[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[0]),Math.max(b[3],c[1])],[Infinity,Infinity,-Infinity,-Infinity]);
+    const x0=ext[0]-hw/2, x1=ext[2]-hw/2, y0=ext[1]-hh/2, y1=ext[3]-hh/2;
     return drawRes.parts.findIndex(pt => x0 >= -45 && x1 <= 45 && y0 >= posY[pt.position] - 45 && y1 <= posY[pt.position] + 45);
   });
   if (home.some(h => h < 0)) { st.result = null; sim.load(null); setStatus('bad', t('layerCross')); return; }
@@ -4587,8 +4645,11 @@ function finishParts(drawRes) {
   renderResults(); setView('stitch');
 }
 $('make').onclick = makeStitches;
+for (const id of ['bean','preserveSmall','drawAngle']) $(id).onchange = () => { $('drawAngleValue').textContent = $('drawAngle').value + '°'; changed(); };
+function drawExportOK() { const [w,h,sep] = HOOPS[st.hoop]; return showQuality(st.result && Object.assign({},st.result,{parts:st.parts}), w,h,sep); }
 function setStatus(kind, text) { const s = $('status'); s.className = 'chip ' + kind; s.textContent = text; }
 function markStale() {
+  if (st.busy) st.jobId++;
   if (st.result) { setStatus('idle', t('stale')); $('results').classList.add('stale'); $('download').disabled = true; }
   if (st.view === 'stitch') setView('draw');
 }
@@ -4597,7 +4658,7 @@ function renderResults() {
   const r = st.result;
   const nf = (v, d) => v.toLocaleString(lang === 'es' ? 'es-CO' : 'en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   $('results').classList.toggle('stale', st.stale);
-  $('download').disabled = st.stale || !r || !r.cmds.length;
+  $('download').disabled = st.stale || !r || !r.cmds.length || !drawExportOK();
   if (!r || !r.cmds.length) return;
   $('r-size').textContent = `${nf(r.height, 1)} × ${nf(r.width, 1)}`;
   $('r-st').textContent = nf(r.stitches);
@@ -4858,7 +4919,7 @@ $('simTypes').onchange = e => { st.types = e.target.checked; renderTypeKey(); dr
 let downloadsCap = null;
 (async () => { try { downloadsCap = (window.claude && window.claude.use) ? (await window.claude.use('downloads')) || false : false; } catch (e) { downloadsCap = false; } })();
 $('download').onclick = async () => {
-  const r = st.result; if (!r || st.stale) return;
+  const r = st.result; if (!r || st.stale || st.busy || !drawExportOK()) return;
   const msg = $('dlmsg'); msg.className = 'msg'; msg.textContent = '';
   if (st.parts && st.parts.length > 1) {
     const files = st.parts.map((pp, i) => ({ name: `drawing-${i + 1}-${T[lang].posName[pp.position]}.pes`, data: Emb.writePES(pp.res.cmds, pp.res.threads, 'PART' + (i + 1)) }));
@@ -4889,7 +4950,29 @@ $('download').onclick = async () => {
 };
 
 /* ---------------- language */
+const qualityText = {"en":{"bean":"Triple (bean) stitch on fine running lines","inspect":"Embroidery quality check","pass":"Fits selected sewing field","empty":"No stitches to export","size":"Design exceeds sewing field","commands":"Invalid or unfinished stitch commands","movement":"Stitch or movement exceeds format limit","format":"Too many blocks or invalid thread sequence","short":"Many very short stitches; test on scrap fabric","multi":"Multi-position spacing is not physically verified","thread":"Approx. top-thread stitch length (excludes jumps and tails)","colors":"Machine thread sequence","angleDraw":"Fill direction (degrees)","preserve":"Keep small color details","pick":"Preserve a color from the original","original":"Original image (click to preserve color)","compare":"Show original image","perColor":"Stitch settings for this color","autoMode":"Automatic","fillMode":"Fill","beanMode":"Automatic + triple running","colorAngle":"Fill angle (blank = global)"},"es":{"bean":"Puntada triple en líneas finas","inspect":"Control de calidad del bordado","pass":"Cabe en el campo de bordado seleccionado","empty":"No hay puntadas para exportar","size":"El diseño supera el campo de bordado","commands":"Puntadas inválidas o incompletas","movement":"Puntada o movimiento fuera del límite del formato","format":"Demasiados bloques o secuencia de hilos inválida","short":"Muchas puntadas muy cortas; prueba en un retazo","multi":"La distancia entre posiciones aún no se ha verificado físicamente","thread":"Longitud aproximada de hilo superior (sin saltos ni cabos)","colors":"Secuencia de hilos de la máquina","angleDraw":"Dirección del relleno (grados)","preserve":"Conservar colores pequeños","pick":"Conservar un color de la imagen original","original":"Imagen original (toca para conservar el color)","compare":"Mostrar imagen original","perColor":"Ajustes de puntada de este color","autoMode":"Automático","fillMode":"Relleno","beanMode":"Automático + puntada triple","colorAngle":"Ángulo de relleno (vacío = global)"}};
+const qt = k => qualityText[lang][k];
+function showQuality(result, hw, hh, multi) {
+  const el = $('qualityReport');
+  el.replaceChildren();
+  el.hidden = !result;
+  if (!result) return false;
+  const q = Emb.inspectDesign(result, hw, multi ? 100 : hh);
+  const add = (value, bold) => { const p = document.createElement(bold ? 'strong' : 'div'); p.textContent = value; el.appendChild(p); };
+  add(qt('inspect'), true);
+  if (q.ok) add('✓ ' + qt('pass'));
+  else q.errors.forEach(k => add('✕ ' + qt(k)));
+  q.warnings.forEach(k => add('⚠ ' + qt(k)));
+  add(qt('thread') + ': ' + (q.threadMM / 1000).toFixed(2) + ' m');
+  const parts = result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  parts.forEach((p, n) => {
+    if (p.threads && p.threads.length) add(qt('colors') + (parts.length > 1 ? ' ' + (n+1) : '') + ': ' + Emb.exportThreadNames(p.threads).join(' → '));
+  });
+  return q.ok;
+}
 function applyLang() {
+  $('beanLabel').textContent = qt('bean');
+  $('drawAngleLabel').textContent = qt('angleDraw'); $('preserveLabel').textContent = qt('preserve');
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(el => { const v = T[lang][el.dataset.t]; if (typeof v === 'string') el.textContent = v; });
   $('lang-en').setAttribute('aria-pressed', lang === 'en'); $('lang-es').setAttribute('aria-pressed', lang === 'es');

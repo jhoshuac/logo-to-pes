@@ -273,7 +273,8 @@ canvas#stage { width: 100%; max-width: 540px; margin: 0 auto; height: auto; disp
               <label for="angle"><span data-t="angle">Fill direction</span>: <span class="num" id="angleV">45°</span></label>
               <input id="angle" type="range" min="0" max="175" step="5" value="45">
             </div>
-            <label class="radio" for="satinOn"><input type="checkbox" id="satinOn" checked><span data-t="satinOn">Sew narrow parts in satin</span><small data-t="satinOnHint">Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.</small></label>
+            <label class="radio"><input type="checkbox" id="bean"><span id="beanLabel">Triple (bean) stitch on fine running lines</span></label>
+        <label class="radio" for="satinOn"><input type="checkbox" id="satinOn" checked><span data-t="satinOn">Sew narrow parts in satin</span><small data-t="satinOnHint">Satin is smooth and raised, the usual choice for borders, lines and lettering. Turn it off to fill everything with the same flat stitch; lines under about 1.5 mm can look rough as fill.</small></label>
             <div class="field" id="satinField">
               <label for="satin"><span data-t="satin">Narrow parts become satin up to</span>: <span class="num" id="satinV">4.5 mm</span></label>
               <input id="satin" type="range" min="2.5" max="6" step="0.5" value="4.5">
@@ -314,6 +315,8 @@ canvas#stage { width: 100%; max-width: 540px; margin: 0 auto; height: auto; disp
         </div>
       </div>
       <div class="panel dl">
+        <details id="originalDetails"><summary id="compareLabel">Show original image</summary><p id="originalLabel">Original image (click to preserve color)</p><canvas id="originalSample" style="width:100%;height:auto;cursor:crosshair;max-width:420px"></canvas></details>
+        <div id="qualityReport" hidden role="status" style="padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:13px;line-height:1.5"></div>
         <button class="btn primary" id="download" type="button" disabled data-t="download">Download .pes</button>
         <p class="hint" id="dlnote" data-t="dlNote">You'll get a .zip. Open it and copy the .pes file inside to your USB stick.</p>
         <button class="btn edit" id="editLogo" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg><span data-t="editLogo">Edit this image in the drawing editor</span></button>
@@ -726,6 +729,14 @@ function runLine(xy, len) {
   }
   return res;
 }
+// A bean stitch repeats each segment forward, back, forward.
+function beanLine(xy, len) {
+  const pts = runLine(xy, len);
+  if (!pts.length) return pts;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) out.push(pts[i], pts[i-1], pts[i]);
+  return out;
+}
 function satinPath(xy, w, pull, base, fine) {
   let wmax = 0; for (const v of w) wmax = Math.max(wmax, v);
   base = base || 0.4;                       // peak-to-peak distance between zigzags, mm
@@ -1023,7 +1034,7 @@ function networkBlocks(sk, D, W, H, mmpx, opt) {
       const list = adj.get(f.u);
       if (f.i >= list.length) {
         stack.pop();
-        if (f.back) out.push(...(f.back.run ? tagK(runLine(f.back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(f.back.xy, f.back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
+        if (f.back) out.push(...(f.back.run ? tagK((opt.bean ? beanLine : runLine)(f.back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(f.back.xy, f.back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
         continue;
       }
       const ei = list[f.i++];
@@ -1033,10 +1044,10 @@ function networkBlocks(sk, D, W, H, mmpx, opt) {
       let v, fxy, fw;
       if (e.a === f.u) { v = e.b; fxy = e.xy; fw = e.w; }
       else { v = e.a; fxy = e.xy.slice().reverse(); fw = e.w.slice().reverse(); }
-      out.push(...(e.run ? tagK(runLine(fxy, opt.runLen || 1.8), 'run') : tagK(underlayPath(fxy, fw, opt.underlay), 'underlay')));
+      out.push(...(e.run ? tagK((opt.bean ? beanLine : runLine)(fxy, opt.runLen || 1.8), 'run') : tagK(underlayPath(fxy, fw, opt.underlay), 'underlay')));
       const back = { xy: fxy.slice().reverse(), w: fw.slice().reverse(), run: e.run };
       if (!vis.has(v)) { vis.add(v); stack.push({ u: v, i: 0, back }); }
-      else out.push(...(e.run ? tagK(runLine(back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(back.xy, back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
+      else out.push(...(e.run ? tagK((opt.bean ? beanLine : runLine)(back.xy, opt.runLen || 1.8), 'run') : tagK(satinPath(back.xy, back.w, opt.pull, opt.satinSpacing, !!opt.thread), 'satin')));
     }
     return out;
   }
@@ -1387,7 +1398,8 @@ class Builder {
     return exposed <= 1.5;
   }
   jump(q) {
-    if (this.cur && hyp(q, this.cur) < 1.5) { this.stitch(q); return; }
+    // Even short jumps may cross an intentional gap. Only stitch a proven safe route.
+    if (this.cur && hyp(q, this.cur) < 0.01) return;
     if (this.canTravel(q)) { for (const z of runPath([this.cur, q], 2.5).slice(1)) { z.k = 'travel'; this.stitch(z); } this.hidden++; return; }
     if (this.cur && !this.needTie) { this.tie(this.cur); this.cmd(TRIM); this.trims++; }
     this.abs(JUMP, q);
@@ -2253,7 +2265,9 @@ function digitize(p, progress) {
       for (let i = 0; i < N; i++) if (!M[i] && later[i] && dM[i] <= u && dM[i] + marg <= dU[i]) R[i] = 1;
     } else R = or(M, and(dilate(M, W, H, 0.25 / mmpx), later));
     const D = distIn(R, W, H);
-    const half = p.satinMax / 2 / mmpx;
+    const choice = p.colors[j];
+    const satinMax = choice.mode === 'fill' ? 0 : p.satinMax;
+    const half = satinMax / 2 / mmpx;
     const thick = openMask(R, W, H, half, D);
     // the fill's shape comes from rounding the colour off at the satin width, which also
     // rounds off the square end of a wide shape (a leg) and leaves it bare. Finer rounding,
@@ -2266,7 +2280,7 @@ function digitize(p, progress) {
     const sk = thin(R, W, H);
     const narrowSk = new Uint8Array(N);
     let nCount = 0;
-    for (let i = 0; i < N; i++) if (sk[i] && 2 * D[i] * mmpx < p.satinMax && !inner[i]) { narrowSk[i] = 1; nCount++; }
+    for (let i = 0; i < N; i++) if (sk[i] && 2 * D[i] * mmpx < satinMax && !inner[i]) { narrowSk[i] = 1; nCount++; }
 
     if (threads.length) b.colorChange();
     threads.push(p.colors[j].thread);
@@ -2278,7 +2292,7 @@ function digitize(p, progress) {
     b.travel = { mask: tm, W, H, mmpx };
     let st0 = b.cmds.length;
     if (nCount) {
-      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: p.satinMax, extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
+      const blocks = networkBlocks(narrowSk, D, W, H, mmpx, { tips: true, pruneMM: 1.2, minW: p.fine ? 0.35 : 0.9, runMax: p.fine ? 0.5 : 0, thread: p.fine ? 0.35 : 0, maxW: satinMax, bean: p.bean || choice.mode === 'bean', extraW: 0, pull: p.pull === undefined ? 0.2 : p.pull, satinSpacing: p.satinSpacing || 0.4, underlay: p.underlay || 'normal' });
       const r = orderNetworks(blocks, cur);
       for (const s of r.seqs) b.points(s);
       if (r.seqs.length) cur = b.cur;
@@ -2326,7 +2340,7 @@ function digitize(p, progress) {
     while (left.length) {
       left.sort((c1, c2) => boxDist(c1, cur, mmpx) - boxDist(c2, cur, mmpx));
       const c = left.shift();
-      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
+      const r = fillComponent(fillMask, W, H, c, lab, mmpx, { angle: Number.isFinite(choice.angle) ? choice.angle : p.angle, density: p.density, stitchLen: 3.5, underlay: p.underlay || 'normal', pullMM: p.fillPull || 0 }, cur, laterIn);
       b.seq(r.seq);
       cur = b.cur || cur;
     }
@@ -2531,6 +2545,52 @@ function nearestIndex(color, values) {
   return best;
 }
 function brotherName(color) { return PEC_NAMES[nearestIndex(color, PEC_PALETTE)]; }
+function pecThreadIndices(threads) {
+  const pal = PEC_PALETTE.slice(), assigned = new Map();
+  for (const t of threads) {
+    if (assigned.has(t)) continue;
+    let idx = nearestIndex(t, pal);
+    if (idx === null) idx = nearestIndex(t, PEC_PALETTE);
+    else pal[idx] = null;
+    assigned.set(t, idx);
+  }
+  return threads.map(t => assigned.get(t));
+}
+function exportThreadNames(threads) { return pecThreadIndices(threads).map(i => PEC_NAMES[i]); }
+
+// Validate the FINAL machine commands, not the nominal image size.
+// Dimensions are in 0.1 mm in finished results. For a multi-position hoop,
+// every exported part must fit a 100 mm field independently.
+function inspectDesign(result, width, height) {
+  const errors = new Set(), warnings = new Set();
+  let stitches = 0, threadMM = 0, short = 0, jumps = 0;
+  const parts = result && result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  for (const part of parts) {
+    if (!part || part.error || !part.cmds || !part.cmds.some(c => c[2] === STITCH)) { errors.add('empty'); continue; }
+    const maxW = parts.length > 1 ? 100 : width, maxH = parts.length > 1 ? 100 : height;
+    const ext = bounds(part.cmds);
+    if (ext[2] - ext[0] > maxW * 10 + 1e-6 || ext[3] - ext[1] > maxH * 10 + 1e-6) errors.add('size');
+    if (part.cmds[part.cmds.length-1][2] !== END) errors.add('commands');
+    let prev = [0,0], changes = 0, block = 0, sections = 0, kind = -1;
+    for (const c of part.cmds) {
+      if (!Number.isInteger(c[0]) || !Number.isInteger(c[1]) || ![STITCH,JUMP,TRIM,END,COLOR_CHANGE].includes(c[2])) errors.add('commands');
+      const dx = c[0]-prev[0], dy = c[1]-prev[1], len = Math.hypot(dx,dy)/10;
+      if (c[2] === STITCH || c[2] === JUMP) {
+        if (dx < -2048 || dx > 2047 || dy < -2048 || dy > 2047) errors.add('movement');
+        if (c[2] === STITCH) { stitches++; threadMM += len; if (len > 12) errors.add('movement'); if (len > 0 && len < 0.3 && c[3] !== 'tie') short++; }
+        else jumps++;
+      }
+      if (c[2] === COLOR_CHANGE) changes++;
+      if (c[2] !== kind) { kind = c[2]; block = 0; if (kind === STITCH || kind === JUMP) sections++; }
+      if (c[2] === STITCH && ++block > 65535) errors.add('format');
+      prev = c;
+    }
+    if (sections > 65535 || !part.threads || part.threads.length > 255 || part.threads.length !== changes + 1) errors.add('format');
+  }
+  if (short > 20 && short > stitches * 0.02) warnings.add('short');
+  if (parts.length > 1) warnings.add('multi');
+  return { ok: errors.size === 0, errors: [...errors], warnings: [...warnings], stitches, jumps, threadMM, short };
+}
 
 class ByteWriter {
   constructor() { this.buf = new Uint8Array(1 << 16); this.pos = 0; }
@@ -2602,12 +2662,7 @@ function writePec(w, cmds, threads, name) {
   w.bytes([32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 0xff, 0x00]);
   w.u8(6); w.u8(38);
   // unique palette
-  const pal = PEC_PALETTE.slice();
-  const chart = new Array(PEC_PALETTE.length).fill(null);
-  const uniq = [];
-  for (const t of threads) if (!uniq.includes(t)) uniq.push(t);
-  for (const t of uniq) { const idx = nearestIndex(t, pal); if (idx === null) break; pal[idx] = null; chart[idx] = t; }
-  const list = threads.map(t => nearestIndex(t, chart));
+  const list = pecThreadIndices(threads);
   const count = list.length;
   if (count) { w.bytes(Array(12).fill(32)); w.bytes([count - 1].concat(list)); }
   else w.bytes([0x20, 0x20, 0x20, 0x20, 0x64, 0x20, 0x00, 0x20, 0x00, 0x20, 0x20, 0x20, 0xff]);
@@ -2728,27 +2783,30 @@ function readPES(bytes) {
   const count = cc === 0xff ? 1 : cc + 1;
   const colorIdx = Array.from(u8.subarray(p0 + 49, p0 + 49 + count));
   const blockLen = u8[p0 + 514] | (u8[p0 + 515] << 8) | (u8[p0 + 516] << 16);
-  const end = Math.min(u8.length, p0 + 512 + blockLen);
+  const end = p0 + 512 + blockLen;
+  if (blockLen < 17 || end > u8.length) throw new Error('broken-pes');
   const s7 = b => (b > 63 ? b - 128 : b);
   const s12 = b => { b &= 0xfff; return b > 0x7ff ? b - 0x1000 : b; };
   const cmds = [];
-  let i = p0 + 528, x = 0, y = 0;
+  let i = p0 + 528, x = 0, y = 0, ended = false;
   while (i < end) {
     const v1 = u8[i], v2 = u8[i + 1];
-    if (v1 === 0xff || v2 === undefined) break;
-    if (v1 === 0xfe && v2 === 0xb0) { cmds.push([x, y, COLOR_CHANGE]); i += 3; continue; }
+    if (v1 === 0xff) { ended = true; break; }
+    if (i + 1 >= end) throw new Error('broken-pes');
+    if (v1 === 0xfe && v2 === 0xb0) { if (i + 2 >= end) throw new Error('broken-pes'); cmds.push([x, y, COLOR_CHANGE]); i += 3; continue; }
     let jump = false, trim = false, dx, dy;
     if (v1 & 0x80) { if (v1 & 0x20) trim = true; if (v1 & 0x10) jump = true; dx = s12((v1 << 8) | v2); i += 2; }
     else { dx = s7(v1); i += 1; }
     const w1 = u8[i];
-    if (w1 === undefined) break;
+    if (i >= end || w1 === undefined || ((w1 & 0x80) && i + 1 >= end)) throw new Error('broken-pes');
     if (w1 & 0x80) { if (w1 & 0x20) trim = true; if (w1 & 0x10) jump = true; dy = s12((w1 << 8) | u8[i + 1]); i += 2; }
     else { dy = s7(w1); i += 1; }
     if (trim && !jump) cmds.push([x, y, TRIM]);
     x += dx; y += dy;
     cmds.push([x, y, (jump || trim) ? JUMP : STITCH]);
   }
-  // drop colour changes that come before any stitch, and trailing ones
+  if (!ended) throw new Error('broken-pes');
+  // drop trailing non-stitch commands
   while (cmds.length && cmds[cmds.length - 1][2] !== STITCH) cmds.pop();
   const blocks = cmds.filter(c => c[2] === COLOR_CHANGE).length + 1;
   const threads = [];
@@ -2822,7 +2880,7 @@ const FABRICS = {
   fleece: { lines: 3.6, pull: 0.3, fillPull: 0.25, underlay: 'heavy' }
 };
 
-const Emb = { readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
+const Emb = { inspectDesign, exportThreadNames, readPES, mergeDesigns, FABRICS, logoToLayer, backgroundSet, contentBox, boldThinLines, colorChoices, _int: { beanLine, thin, skeletonGraph, pruneEdges, distIn, openMask, erode, dilate, labelComponents, networkBlocks, labelImage, debugLabels }, digitize, analyzeColors, writePES, makeZip, brotherName, nearestIndex, PEC_PALETTE, STITCH, JUMP, TRIM, END, COLOR_CHANGE };
 if (typeof module !== 'undefined' && module.exports) module.exports = Emb;
 root.Emb = Emb;
 
@@ -3117,7 +3175,29 @@ const state = {
 };
 
 /* ---------- language */
+const qualityText = {"en":{"bean":"Triple (bean) stitch on fine running lines","inspect":"Embroidery quality check","pass":"Fits selected sewing field","empty":"No stitches to export","size":"Design exceeds sewing field","commands":"Invalid or unfinished stitch commands","movement":"Stitch or movement exceeds format limit","format":"Too many blocks or invalid thread sequence","short":"Many very short stitches; test on scrap fabric","multi":"Multi-position spacing is not physically verified","thread":"Approx. top-thread stitch length (excludes jumps and tails)","colors":"Machine thread sequence","angleDraw":"Fill direction (degrees)","preserve":"Keep small color details","pick":"Preserve a color from the original","original":"Original image (click to preserve color)","compare":"Show original image","perColor":"Stitch settings for this color","autoMode":"Automatic","fillMode":"Fill","beanMode":"Automatic + triple running","colorAngle":"Fill angle (blank = global)"},"es":{"bean":"Puntada triple en líneas finas","inspect":"Control de calidad del bordado","pass":"Cabe en el campo de bordado seleccionado","empty":"No hay puntadas para exportar","size":"El diseño supera el campo de bordado","commands":"Puntadas inválidas o incompletas","movement":"Puntada o movimiento fuera del límite del formato","format":"Demasiados bloques o secuencia de hilos inválida","short":"Muchas puntadas muy cortas; prueba en un retazo","multi":"La distancia entre posiciones aún no se ha verificado físicamente","thread":"Longitud aproximada de hilo superior (sin saltos ni cabos)","colors":"Secuencia de hilos de la máquina","angleDraw":"Dirección del relleno (grados)","preserve":"Conservar colores pequeños","pick":"Conservar un color de la imagen original","original":"Imagen original (toca para conservar el color)","compare":"Mostrar imagen original","perColor":"Ajustes de puntada de este color","autoMode":"Automático","fillMode":"Relleno","beanMode":"Automático + puntada triple","colorAngle":"Ángulo de relleno (vacío = global)"}};
+const qt = k => qualityText[lang][k];
+function showQuality(result, hw, hh, multi) {
+  const el = $('qualityReport');
+  el.replaceChildren();
+  el.hidden = !result;
+  if (!result) return false;
+  const q = Emb.inspectDesign(result, hw, multi ? 100 : hh);
+  const add = (value, bold) => { const p = document.createElement(bold ? 'strong' : 'div'); p.textContent = value; el.appendChild(p); };
+  add(qt('inspect'), true);
+  if (q.ok) add('✓ ' + qt('pass'));
+  else q.errors.forEach(k => add('✕ ' + qt(k)));
+  q.warnings.forEach(k => add('⚠ ' + qt(k)));
+  add(qt('thread') + ': ' + (q.threadMM / 1000).toFixed(2) + ' m');
+  const parts = result.parts && result.parts.length > 1 ? result.parts.map(p => p.res || p) : [result];
+  parts.forEach((p, n) => {
+    if (p.threads && p.threads.length) add(qt('colors') + (parts.length > 1 ? ' ' + (n+1) : '') + ': ' + Emb.exportThreadNames(p.threads).join(' → '));
+  });
+  return q.ok;
+}
 function applyLang() {
+  $('beanLabel').textContent = qt('bean');
+  $('compareLabel').textContent = qt('compare'); $('originalLabel').textContent = qt('original');
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(el => { const v = T[lang][el.dataset.t]; if (typeof v === 'string') el.textContent = v; });
   $('lang-en').setAttribute('aria-pressed', lang === 'en');
@@ -3180,7 +3260,27 @@ function analyze() {
   state.kChoice = 'auto';
   setColorsForK();
   renderKSelect();
+  const cv = $('originalSample');
+  const scale = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
+  cv.width = Math.max(1, Math.round(im.naturalWidth * scale)); cv.height = Math.max(1, Math.round(im.naturalHeight * scale));
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
 }
+$('originalSample').onclick = e => {
+  if (!state.img) return;
+  const cv = $('originalSample'), rc = cv.getBoundingClientRect();
+  const x = Math.min(cv.width-1, Math.max(0, Math.floor((e.clientX-rc.left)*cv.width/rc.width)));
+  const y = Math.min(cv.height-1, Math.max(0, Math.floor((e.clientY-rc.top)*cv.height/rc.height)));
+  const px = cv.getContext('2d').getImageData(x,y,1,1).data;
+  if (px[3] < 128) return;
+  const rgb = Array.from(px.slice(0,3));
+  let ci = state.colors.findIndex(c => Math.hypot(...c.rgb.map((v,j)=>v-rgb[j])) < 10);
+  if (ci < 0) { ci = state.colors.length; state.colors.push({rgb, thread:rgbInt(rgb), stitch:true, share:0}); state.order.push(ci); }
+  state.colors[ci].stitch = true; state.colors[ci].merge = false;
+  state.bgFamily = state.bgFamily.filter(j=>j!==ci);
+  if (ci === state.bgIndex && state.bgMode === 'all') state.bgMode = 'edge';
+  renderColors(); renderBg(); schedule(0);
+};
+$('bean').onchange = () => schedule(0);
 function currentK() { return state.kChoice === 'auto' ? state.analysis.suggested : +state.kChoice; }
 function setColorsForK() {
   const k = currentK();
@@ -3298,7 +3398,17 @@ function renderColors() {
     row.querySelector('[data-a="down"]').onclick = () => { const o = state.order; [o[pos + 1], o[pos]] = [o[pos], o[pos + 1]]; renderColors(); schedule(); };
     const inp = row.querySelector('input[type="color"]');
     if (inp) {
-      inp.oninput = () => { c.thread = parseInt(inp.value.slice(1), 16); inp.nextElementSibling.textContent = t('machineName', Emb.brotherName(c.thread)); if (state.result) drawPreview(); };
+      inp.oninput = () => { c.thread = parseInt(inp.value.slice(1), 16); inp.nextElementSibling.textContent = t('machineName', Emb.brotherName(c.thread)); if (state.result) drawPreview(); schedule(0); };
+    }
+    if (c.stitch) {
+      const panel = document.createElement('details');
+      const summary = document.createElement('summary'); summary.textContent = qt('perColor'); panel.appendChild(summary);
+      const mode = document.createElement('select'); mode.setAttribute('aria-label',qt('perColor'));
+      for (const [v,k] of [['auto','autoMode'],['fill','fillMode'],['bean','beanMode']]) { const op=document.createElement('option'); op.value=v; op.textContent=qt(k); mode.appendChild(op); }
+      mode.value=c.mode || 'auto'; mode.onchange=()=>{c.mode=mode.value; schedule(0);};
+      const angle=document.createElement('input'); angle.type='number'; angle.min=0; angle.max=179; angle.step=5; angle.placeholder=qt('colorAngle'); angle.setAttribute('aria-label',qt('colorAngle')); angle.value=Number.isFinite(c.angle)?c.angle:'';
+      angle.onchange=()=>{c.angle=angle.value===''?undefined:Math.max(0,Math.min(179,+angle.value));schedule(0);};
+      panel.append(mode,angle); row.querySelector('.cmain').appendChild(panel);
     }
     box.appendChild(row);
   });
@@ -3350,6 +3460,7 @@ try {
 let timer = null;
 function schedule(delay) {
   clearTimeout(timer);
+  $('download').disabled = true;
   timer = setTimeout(run, delay === undefined ? 250 : delay);
 }
 function buildParams() {
@@ -3365,8 +3476,8 @@ function buildParams() {
   const up = W / state.img.naturalWidth;
   return {
     rgba: data, W, H, mmpx, blurPx: Math.max(0, Math.min(3, Math.round(up * 0.5))),
-    colors: state.colors.map(c => ({ rgb: c.rgb, stitch: c.stitch, thread: c.thread, merge: !!c.merge })),
-    order: state.order.slice(), angle: state.angle, satinMax: state.satinOn ? state.satin : 0,
+    colors: state.colors.map(c => ({ rgb: c.rgb, stitch: c.stitch, thread: c.thread, merge: !!c.merge, mode: c.mode, angle: c.angle })),
+    order: state.order.slice(), angle: state.angle, bean: $('bean').checked, satinMax: state.satinOn ? state.satin : 0,
     removeEdge: state.bgMode !== 'keep', removeSeeds: state.seeds.slice(),
     density: 1 / state.lines, satinSpacing: Math.min(0.5, Math.max(0.25, 1 / state.lines + 0.05)),
     pull: Emb.FABRICS[state.fabricKey].pull, fillPull: Emb.FABRICS[state.fabricKey].fillPull, underlay: Emb.FABRICS[state.fabricKey].underlay,
@@ -3387,7 +3498,7 @@ function run() {
     state.busy = false;
     if (state.pending) { run(); return; }
     state.result = res; sim.load(res); drawPreview(); renderReadout(); updateFitChip();
-    $('download').disabled = !res.cmds.length;
+    $('download').disabled = !imageExportOK();
     $('editLogo').disabled = !res.cmds.length;
   };
   const fail = msg => { state.busy = false; console.error(msg); setStatus('bad', t('failed')); if (state.pending) run(); };
@@ -3405,10 +3516,14 @@ function run() {
   }
 }
 function setStatus(kind, text) { const s = $('status'); s.className = 'chip ' + kind; s.textContent = text; }
+function imageExportOK() {
+  const [w,h,,sep] = HOOPS[state.hoop];
+  return showQuality(state.result, w, h, sep);
+}
 function updateFitChip() {
   const r = state.result; if (!r) return;
   const [hw, hh, label, sep] = HOOPS[state.hoop];
-  const ok = sep ? (!r.error && state.wmm <= hw - 10 + 0.01 && state.hmm <= hh - 10 + 0.01) : (r.width <= hw && r.height <= hh);
+  const ok = imageExportOK();
   setStatus(ok ? 'good' : 'bad', t(ok ? 'fits' : 'tooBig', label));
 }
 
@@ -3602,6 +3717,7 @@ window.addEventListener('resize', () => { if (state.result) drawPreview(); });
 
 function renderReadout() {
   const r = state.result;
+  if (r) imageExportOK(); else $('qualityReport').hidden = true;
   const nf = (v, d) => v.toLocaleString(lang === 'es' ? 'es-CO' : 'en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   if (!r || !r.cmds.length) { ['r-size', 'r-st', 'r-cc', 'r-tr', 'r-min'].forEach(id => $(id).textContent = '–'); return; }
   $('r-size').textContent = `${nf(r.height, 1)} × ${nf(r.width, 1)}`;
@@ -3627,10 +3743,9 @@ let downloadsCap = null;      // null = not known yet, false = not available her
   $('dlnote').textContent = downloadsCap === false ? t('dlNoteDirect') : t('dlNote');
 })();
 $('download').onclick = async () => {
-  const r = state.result; if (!r || !r.cmds.length) return;
+  const r = state.result; if (!r || !r.cmds.length || state.busy || !imageExportOK()) return;
   const msg = $('dlmsg'); msg.className = 'msg'; msg.textContent = '';
   const threads = r.colorsUsed ? r.colorsUsed.map((ci, i) => state.colors[ci] ? state.colors[ci].thread : r.threads[i]) : r.threads;
-  const pes = Emb.writePES(r.cmds, threads, state.name.toUpperCase().slice(0, 8));
   const fname = state.name + '.pes';
   // a split design: one file per hoop position, numbered in sewing order, and how to sew them
   if (r.parts && r.parts.length > 1) {
@@ -3652,6 +3767,7 @@ $('download').onclick = async () => {
     msg.className = 'msg ok'; msg.textContent = t('savedParts');
     return;
   }
+  const pes = Emb.writePES(r.cmds, threads, state.name.toUpperCase().slice(0, 8));
   if (downloadsCap) {
     const zip = Emb.makeZip([{ name: fname, data: pes }]);
     try {

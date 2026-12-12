@@ -75,3 +75,15 @@ Tick **Show stitch types** under the preview (on either page) to color every sti
 
 While **Watch it sew** plays, the line under the preview also says which type is being sewn. Designs opened from a .pes file don't carry stitch types, so they show as "From .pes file".
 
+
+## Export quality checks and stitch controls / Control de calidad y puntadas
+
+- Downloads are blocked when final stitches exceed the selected sewing field, including each multi-position part. Imported-only multi-position designs that do not fit one 100 × 100 mm field must be repositioned or split manually; automatic splitting of imported stitch layers is not implemented.
+- The quality panel reports format/size errors, short-stitch warnings, approximate top-thread stitch length and the actual PEC color sequence. Multi-position alignment still needs a real sew-out.
+- Both pages offer triple running stitches on thin paths. The editor offers global fill direction and small-color preservation. On the image page, expand a color's stitch settings to choose fill or triple running and set its fill angle. Open the original image and click a missing color to add it to the palette. Automatic pixel classification and minimum sewable detail still apply.
+
+- Se bloquea la descarga si las puntadas finales superan el campo de bordado seleccionado, incluso en cada parte del bastidor multiposición. Los diseños PES importados que no caben en 100 × 100 mm deben dividirse manualmente.
+- El control de calidad muestra errores de tamaño y formato, avisos de puntadas cortas, longitud aproximada de hilo superior y secuencia real de colores PEC. Falta verificar físicamente el bastidor multiposición.
+- Ambas páginas ofrecen puntada triple en líneas finas. El editor permite elegir el ángulo del relleno y conservar colores pequeños. En la página de imágenes, los ajustes de cada color permiten elegir relleno o puntada triple y el ángulo. Abre la imagen original y toca un color faltante para añadirlo a la paleta.
+
+Run the regression tests with `node tests/engine.test.js` and rebuild with `python3 src/build.py`.
