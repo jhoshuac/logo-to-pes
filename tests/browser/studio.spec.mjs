@@ -56,9 +56,10 @@ test('filled SVG shape and editable applique',async({page})=>{
 });
 
 test('production center calculator and sampler download',async({page})=>{
- await page.goto('/v2/production/');await page.locator('#stitches').fill('6000');await page.locator('#rate').fill('600');await page.locator('#hourly').fill('60000');await page.locator('#materials').fill('5000');await page.locator('#setup').fill('0');await page.locator('#changes').fill('0');await page.locator('#margin').fill('50');await expect(page.locator('#costResult')).toContainText('30,000 COP');
+ await page.goto('/v2/production/');await page.locator('#stitches').fill('6000');await page.locator('#rate').fill('600');await page.locator('#hourly').fill('60.30');await page.locator('#materials').fill('5.25');await page.locator('#setup').fill('0');await page.locator('#changes').fill('0');await page.locator('#margin').fill('50');await expect(page.locator('#costResult')).toContainText('15.30 USD');await expect(page.locator('#costResult')).toContainText('30.60 USD');
+ const quoteDL=page.waitForEvent('download');await page.locator('#saveQuote').click();const quote=await quoteDL;expect(quote.suggestedFilename()).toBe('embroidery-cost.txt');expect(await readFile(await quote.path(),'utf8')).toContain('30.60 USD');
  const dl=page.waitForEvent('download');await page.locator('#samplerDownload').click();expect((await dl).suggestedFilename()).toBe('calibration-density.zip');
- await page.locator('#language').click();await expect(page.locator('#saveQuote')).toHaveText('Descargar informe de costos');
+ await page.locator('#language').click();await expect(page.locator('#saveQuote')).toHaveText('Descargar informe de costos');await expect(page.locator('#costResult')).toContainText('30,60 USD');
 });
 test('smart variation comparison and reversible corrections',async({page})=>{
  await page.goto('/v2/');await page.locator('#rect').click();await page.locator('#createForm button[type=submit]').click();
