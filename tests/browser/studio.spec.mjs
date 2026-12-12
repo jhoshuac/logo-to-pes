@@ -54,3 +54,15 @@ test('filled SVG shape and editable applique',async({page})=>{
  await page.goto('/v2/');await page.locator('#svgFile').setInputFiles({name:'shape.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="35" height="30" fill="#e0a020"/></svg>')});
  await expect(page.locator('#layers button')).toHaveCount(1);page.once('dialog',d=>d.accept('2'));await page.locator('#asApplique').click();await page.locator('#compile').click();await expect(page.locator('#export')).toBeEnabled({timeout:30000});
 });
+
+test('production center calculator and sampler download',async({page})=>{
+ await page.goto('/v2/production/');await page.locator('#stitches').fill('6000');await page.locator('#rate').fill('600');await page.locator('#hourly').fill('60000');await page.locator('#materials').fill('5000');await page.locator('#setup').fill('0');await page.locator('#changes').fill('0');await page.locator('#margin').fill('50');await expect(page.locator('#costResult')).toContainText('30,000 COP');
+ const dl=page.waitForEvent('download');await page.locator('#samplerDownload').click();expect((await dl).suggestedFilename()).toBe('calibration-density.zip');
+ await page.locator('#language').click();await expect(page.locator('#saveQuote')).toHaveText('Descargar informe de costos');
+});
+test('smart variation comparison and reversible corrections',async({page})=>{
+ await page.goto('/v2/');await page.locator('#rect').click();await page.locator('#createForm button[type=submit]').click();
+ await page.locator('summary[data-t=smart]').click();await page.locator('#variants').click();await expect(page.locator('#reviewDialog .variantCard')).toHaveCount(3,{timeout:30000});
+ await page.locator('#reviewDialog .variantCard button').first().click();await expect(page.locator('#reviewDialog')).not.toBeVisible();
+ await page.locator('#compile').click();await expect(page.locator('#export')).toBeEnabled({timeout:30000});
+});
