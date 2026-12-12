@@ -107,3 +107,6 @@ El estudio V2 se abre en `/v2/` en esta rama de desarrollo. No reemplaza el conv
 ### Professional tools (V2)
 
 Use the guided satin and Bézier tools to draw paths, trace a bitmap mask to vector contours, convert a shape to appliqué, or freeze a compiled object to persistently editable needle points. New fill patterns, region import, accented curved lettering, 3D thread geometry preview and production worksheets are available. Digital checks do not replace physical sew-outs.
+
+### Production Center
+Open `/v2/production/` on the V2 branch for batch logo conversion, embroidery pricing, downloadable calibration samplers, fabric profiles, thread inventory and opt-in offline access. All project and inventory files are explicitly downloaded or imported; no automatic user-data storage.
