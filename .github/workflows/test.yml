@@ -13,6 +13,7 @@ jobs:
           python-version: '3.12'
       - run: node tests/engine.test.js
       - run: node tests/background.test.mjs
+      - run: node tests/fidelity.test.mjs
       - run: node tests/professional.test.mjs
       - run: node tests/production.test.mjs
       - run: PES_FIXTURES=/tmp/pes-fixtures node tests/v2.test.mjs

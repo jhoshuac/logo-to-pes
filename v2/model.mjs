@@ -23,6 +23,7 @@ export function validateProject(p){
   const t=o.transform,s=o.settings,g=o.geometry;
   check(t&&num(t.x,-300,300)&&num(t.y,-300,300)&&num(t.rotation,-360,360)&&num(t.scale,.1,4),'transform');
   check(s&&MODES.includes(s.mode)&&PATTERNS.includes(s.pattern)&&UNDERLAYS.includes(s.underlay)&&num(s.spacing,.25,.65)&&num(s.angle,0,179)&&num(s.pull,0,.8),'settings');
+  check(s.preserveLines===undefined||typeof s.preserveLines==='boolean','preserve-lines');
   check(g&&typeof g==='object','geometry');
   if(['shape','path','satin','appliqueShape'].includes(o.kind)){
    check(Array.isArray(g.paths)&&g.paths.length>0&&g.paths.length<=1000,'paths');

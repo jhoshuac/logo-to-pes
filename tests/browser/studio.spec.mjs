@@ -91,3 +91,9 @@ test('background editor preserves enclosed white and restores erased pixels',asy
  const alpha=await page.locator('#source').evaluate(async im=>{await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);return [x.getImageData(0,0,1,1).data[3],x.getImageData(50,50,1,1).data[3]];});expect(alpha).toEqual([0,255]);
  await page.locator('#compare').click();await expect(page.locator('#results .card')).toHaveCount(3,{timeout:30000});
 });
+
+test('high fidelity bitmap import retains dark diagonal lines and white regions',async({page})=>{
+ await page.goto('/v2/');const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(80,80,480,320);x.strokeStyle='#101010';x.lineWidth=3;x.strokeRect(80,80,480,320);x.beginPath();x.moveTo(110,110);x.lineTo(530,370);x.stroke();return c.toDataURL('image/png').split(',')[1];});
+ await page.locator('#imageFile').setInputFiles({name:'outline.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await expect(page.locator('#backgroundEditor')).toBeVisible();await page.locator('#bgOriginalUse').click();await expect(page.locator('#layers button').first()).toBeVisible({timeout:30000});
+ const dl=page.waitForEvent('download');await page.locator('#save').click();const project=JSON.parse(await readFile(await (await dl).path(),'utf8'));expect(project.objects.some(o=>o.settings.preserveLines&&o.geometry.w>320)).toBeTruthy();expect(project.objects.some(o=>o.color>0xe0e0e0)).toBeTruthy();
+});

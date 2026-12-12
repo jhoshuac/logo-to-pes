@@ -1,6 +1,8 @@
 import {validateProject,LIMITS,transformPoint} from './model.mjs';
 import {polygonRaster,maskRaster} from './geometry.mjs';
 import {nativeText} from './lettering.mjs';
+import {localWidth} from './fidelity.mjs';
+import {decodeMask} from './model.mjs';
 import {satinRails,stitchBlocks,appliqueContours,flattenBezier,traceMask,optimizeParts,decorativePaths} from './professional.mjs';
 // Existing engine stays intact behind an independently testable adapter.
 export function digitizeObject(o,E,fabric='cotton'){
@@ -10,6 +12,7 @@ export function digitizeObject(o,E,fabric='cotton'){
  if(o.kind==='satin'){const paths=g.paths.map(p=>p.map(q=>q.map(v=>v*t.scale)));const b=stitchBlocks([{color:o.color,paths:satinRails(paths[0],paths[1],s.spacing,s.pull,s.underlay)}],E);return {...direct(b),cmds:b.cmds.map(c=>[...transformPoint(c,{...t,scale:1}),c[2],c[3]]),mergeable:true};}
  if(o.kind==='appliqueShape'){const paths=g.paths.map(p=>p.map(q=>q.map(v=>v*t.scale))),b=appliqueContours(paths,g.border,s.spacing,o.color,E);return {...direct(b),cmds:b.cmds.map(c=>[...transformPoint(c,{...t,scale:1}),c[2],c[3]])};}
  if(o.kind==='mask'&&s.pattern==='contour'){const a=maskRaster(g,1),paths=traceMask(a.labels.map(v=>v===0?1:0),g.w,g.h,g.mmPerPixel);return digitizeObject({...o,kind:'shape',geometry:{paths}},E,fabric);}
+ if(o.kind==='mask'&&s.preserveLines&&s.mode==='auto'&&s.pattern==='normal'){const m=decodeMask(g),mm=g.mmPerPixel*t.scale;if(localWidth(m,g.w,g.h,mm)<.65){const D=E._int.distIn(m,g.w,g.h),sk=E._int.thin(m,g.w,g.h);let max=0;for(let i=0;i<m.length;i++)if(m[i])max=Math.max(max,D[i]*mm);if(max<=.65){const graph=E._int.skeletonGraph(sk,g.w,g.h),paths=graph.edges.map(e=>e[2]).filter(a=>a.length>1).map(a=>a.map(i=>[(i%g.w+.5)*mm,(Math.floor(i/g.w)+.5)*mm]));if(paths.length&&paths.length<=1000){const r=E.pathObject(paths,o.color,true);if(r?.stitches)return {kind:'object',name:o.name,id:o.id,mergeable:true,threads:r.threads.slice(),cmds:r.cmds.filter(c=>c[2]!==E.END).map(c=>[...transformPoint([c[0]/10+r.offset[0],c[1]/10+r.offset[1]],{...t,scale:1}),c[2],c[3]])};}}}}
  if(o.kind==='stitches')return {kind:'layer',name:o.name,id:o.id,threads:g.threads.slice(),cmds:g.cmds.map(c=>[...transformPoint(c,t),c[2],c[3]])};
  if(o.kind==='text'&&((g.arc||0)!==0||g.baseline||g.font||/[^A-Z0-9 .!?-]/.test(g.text))){const b=nativeText(g,t.scale,o.color,E);return {...direct(b),cmds:b.cmds.map(c=>[...transformPoint(c,{...t,scale:1}),c[2],c[3]]),mergeable:true};}
  if(o.kind==='text')r=E.nativeLettering(g.text,g.height*t.scale,o.color,g.style);
