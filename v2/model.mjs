@@ -19,6 +19,7 @@ export function validateProject(p){
  const ids=new Set();let pts=0,cmd=0,pix=0;
  for(const o of p.objects){
   check(o&&str(o.id,100)&&o.id&&!ids.has(o.id)&&str(o.name,100)&&typeof o.visible==='boolean'&&int(o.color,0,0xffffff),'object');ids.add(o.id);
+  check(o.group===undefined||o.group===null||str(o.group,100),'group');
   const t=o.transform,s=o.settings,g=o.geometry;
   check(t&&num(t.x,-300,300)&&num(t.y,-300,300)&&num(t.rotation,-360,360)&&num(t.scale,.1,4),'transform');
   check(s&&MODES.includes(s.mode)&&PATTERNS.includes(s.pattern)&&UNDERLAYS.includes(s.underlay)&&num(s.spacing,.25,.65)&&num(s.angle,0,179)&&num(s.pull,0,.8),'settings');

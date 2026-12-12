@@ -5,6 +5,7 @@ import {satinRails,traceMask,flattenBezier,optimizeParts} from '../v2/profession
 import {createCompiler} from '../v2/digitizer.mjs';
 import {inspect,exportPES} from '../v2/quality.mjs';
 import {segmentsFor} from '../v2/thread3d.mjs';
+import {alignObjects,booleanShapes} from '../v2/object-ops.mjs';
 const E=createRequire(import.meta.url)('../src/engine.js'),compile=createCompiler(E);
 const rails=[[[0,0],[8,0],[16,5]],[[0,3],[8,7],[16,9]]];const sat=satinRails(...rails,.4,.1,'heavy');assert.ok(sat.some(x=>x.kind==='underlay'));assert.ok(sat.some(x=>x.kind==='satin'));
 const mask=Uint8Array.from([1,1,1,1,0,1,1,1,1]);assert.equal(traceMask(mask,3,3).length,2);assert.equal(traceMask(Uint8Array.from([1,0,0,1]),2,2).length,2);
@@ -17,3 +18,5 @@ for(const pattern of ['crosshatch','contour']){const x=newProject();x.objects.pu
 console.log('Professional geometry, satin, applique, trace, fills, and routing checks passed');
 
 const text=newProject();text.objects.push(o('text',{text:'NIÑO ÁÉ',height:7,arc:45,style:'bean'},'accented'));const rt=compile(text);assert.ok(inspect(rt,E).ok);assert.ok(segmentsFor(rt.result).length>0);assert.equal(segmentsFor(rt.result,0).length,0);
+
+const shapes=[o('shape',{paths:[[[0,0],[10,0],[10,10],[0,10]]]},'left'),o('shape',{paths:[[[5,0],[15,0],[15,10],[5,10]]]},'right')];const combined=booleanShapes(shapes,'union','union');const qp=newProject();qp.objects.push(combined);assert.ok(inspect(compile(qp),E).ok);alignObjects(shapes,'x','start');assert.equal(shapes[0].transform.x,shapes[1].transform.x+5);
