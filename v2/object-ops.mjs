@@ -20,3 +20,7 @@ export function booleanShapes(objects,mode,id){
  for(let x=0;x<w;x++)mask[y*w+x]=mode==='union'?+(counts[x]>0):mode==='intersect'?+(counts[x]===rings.length):+(first[x]&&counts[x]===1);}
  const paths=traceMask(mask,w,h,step);if(!paths.length)throw Error('empty-boolean');return makeObject('shape',{paths},{id,name:mode,color:objects[0].color,settings:clone(objects[0].settings),transform:{x:x0-step,y:y0-step}});
 }
+
+export function selectionBounds(objects){if(!objects.length)return null;const a=objects.map(bounds),x0=Math.min(...a.map(b=>b.x0)),x1=Math.max(...a.map(b=>b.x1)),y0=Math.min(...a.map(b=>b.y0)),y1=Math.max(...a.map(b=>b.y1));return {x0,x1,y0,y1,cx:(x0+x1)/2,cy:(y0+y1)/2};}
+export function resizeObjects(objects,factor,anchor){if(!Number.isFinite(factor)||factor<=0||!anchor.every(Number.isFinite))throw Error('resize');for(const o of objects){const s=o.transform.scale*factor,lo=o.kind==='stitches'?.8:.1,hi=o.kind==='stitches'?1.2:4;if(s<lo-1e-8||s>hi+1e-8)throw Error('resize-range');}for(const o of objects){const t=o.transform;t.x=anchor[0]+(t.x-anchor[0])*factor;t.y=anchor[1]+(t.y-anchor[1])*factor;t.scale=Math.max(o.kind==='stitches'?.8:.1,Math.min(o.kind==='stitches'?1.2:4,t.scale*factor));}}
+export function rotateObjects(objects,degrees,anchor){if(!Number.isFinite(degrees))throw Error('rotation');const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);for(const o of objects){const t=o.transform,x=t.x-anchor[0],y=t.y-anchor[1];t.x=anchor[0]+x*c-y*s;t.y=anchor[1]+x*s+y*c;t.rotation=((t.rotation+degrees+180)%360+360)%360-180;}}

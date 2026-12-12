@@ -97,3 +97,18 @@ test('high fidelity bitmap import retains dark diagonal lines and white regions'
  await page.locator('#imageFile').setInputFiles({name:'outline.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await expect(page.locator('#backgroundEditor')).toBeVisible();await page.locator('#bgOriginalUse').click();await expect(page.locator('#layers button').first()).toBeVisible({timeout:30000});
  const dl=page.waitForEvent('download');await page.locator('#save').click();const project=JSON.parse(await readFile(await (await dl).path(),'utf8'));expect(project.objects.some(o=>o.settings.preserveLines&&o.geometry.w>320)).toBeTruthy();expect(project.objects.some(o=>o.color>0xe0e0e0)).toBeTruthy();
 });
+
+test('import groups resize together, undo, and individual region editing',async({page})=>{
+ await page.goto('/v2/');const data=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=120;const x=c.getContext('2d');x.fillStyle='#ed2222';x.fillRect(10,10,45,90);x.fillStyle='#2222ed';x.fillRect(65,10,45,90);return c.toDataURL('image/png').split(',')[1];});
+ await page.locator('#imageFile').setInputFiles({name:'two-colors.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});await page.locator('#bgOriginalUse').click();await expect(page.locator('#layers button')).toHaveCount(2,{timeout:30000});
+ const save=async()=>{const dl=page.waitForEvent('download');await page.locator('#save').click();return JSON.parse(await readFile(await (await dl).path(),'utf8'));};
+ const before=await save();expect(before.objects[0].group).toBeTruthy();expect(before.objects[0].group).toBe(before.objects[1].group);
+ const w=Number(await page.locator('#selectionW').inputValue());await page.locator('#selectionW').fill(String(w*.7));await page.locator('#applySize').click();const after=await save();for(const o of after.objects)expect(o.transform.scale).toBeCloseTo(.7,2);expect(after.objects[1].transform.x-after.objects[0].transform.x).toBeCloseTo((before.objects[1].transform.x-before.objects[0].transform.x)*.7,1);
+ await page.locator('#undo').click();const restored=await save();expect(restored.objects.map(o=>o.transform)).toEqual(before.objects.map(o=>o.transform));
+ await page.locator('#individual').check();await page.locator('#layers button').first().click();await page.locator('#smaller').click();const one=await save();expect(one.objects[0].transform.scale).toBeCloseTo(.9);expect(one.objects[1].transform.scale).toBe(1);
+});
+test('freehand pencil and brush create editable objects',async({page})=>{
+ await page.goto('/v2/');const cv=page.locator('#canvas'),b=await cv.boundingBox();
+ for(const id of ['pencil','brush']){await page.locator('#'+id).click();await page.mouse.move(b.x+b.width*.25,b.y+b.height*.3);await page.mouse.down();await page.mouse.move(b.x+b.width*.5,b.y+b.height*.5,{steps:12});await page.mouse.up();}
+ await expect(page.locator('#layers button')).toHaveCount(2);const dl=page.waitForEvent('download');await page.locator('#save').click();const p=JSON.parse(await readFile(await (await dl).path(),'utf8'));expect(p.objects.map(o=>o.kind)).toEqual(['path','mask']);
+});
