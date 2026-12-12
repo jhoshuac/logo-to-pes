@@ -1,7 +1,7 @@
 import {validateProject,LIMITS,transformPoint} from './model.mjs';
 import {polygonRaster,maskRaster} from './geometry.mjs';
 import {nativeText} from './lettering.mjs';
-import {satinRails,stitchBlocks,appliqueContours,flattenBezier,traceMask,optimizeParts} from './professional.mjs';
+import {satinRails,stitchBlocks,appliqueContours,flattenBezier,traceMask,optimizeParts,decorativePaths} from './professional.mjs';
 // Existing engine stays intact behind an independently testable adapter.
 export function digitizeObject(o,E,fabric='cotton'){
  let g=o.geometry;const t=o.transform,s=o.settings;let r,ox=0,oy=0;
@@ -16,6 +16,7 @@ export function digitizeObject(o,E,fabric='cotton'){
  else if(o.kind==='applique')r=E.appliqueRect(g.width*t.scale,g.height*t.scale,o.color,g.border*t.scale);
  else if(o.kind==='path'||(o.kind==='shape'&&['running','bean'].includes(s.mode)))r=E.pathObject(g.paths.map(p=>(o.kind==='shape'?[...p,p[0]]:p).map(q=>q.map(v=>v*t.scale))),o.color,s.mode==='bean');
  else{if(o.kind==='mask'&&s.mode==='running')throw Error('mask-running-unsupported');const a=o.kind==='mask'?maskRaster(g,t.scale):polygonRaster(g.paths,t.scale);ox=a.ox;oy=a.oy;
+ if(['radial','spiral','motif','gradient'].includes(s.pattern)){const b=stitchBlocks([{color:o.color,paths:decorativePaths(a,s.pattern,s.spacing)}],E);return b.cmds.length?{...direct(b),cmds:b.cmds.map(c=>[...transformPoint(c,{...t,scale:1}),c[2],c[3]]),mergeable:true}:null;}
  if(s.pattern==='contour'){let mask=Uint8Array.from(a.labels,v=>v===0?1:0),rings=[];const stride=Math.max(1,Math.round(s.spacing/a.mmpx));for(let i=0;i<250;i++){const next=E._int.erode(mask,a.W,a.H,stride);const contours=traceMask(mask,a.W,a.H,a.mmpx);if(!contours.length)break;for(const p of contours)rings.push(p.map(q=>[q[0]+ox,q[1]+oy]));mask=next;if(rings.length>2000)throw Error('contour-complexity');}r=E.pathObject(rings.map(p=>[...p,p[0]]),o.color,false);ox=oy=0;}
 
  const c={rgb:[o.color>>16&255,o.color>>8&255,o.color&255],thread:o.color,stitch:true,mode:s.mode,pattern:s.pattern,density:s.pattern==='crosshatch'?s.spacing*2:s.spacing,angle:s.angle,underlay:s.underlay};

@@ -63,3 +63,18 @@ export function flattenBezier(nodes,closed=false,tolerance=.12){
 // Coalesce only adjacent single-color ordinary objects. Never reorder objects,
 // never merge explicit appliqué stops or imported thread sequences.
 export function optimizeParts(parts,E){const out=[];for(const p of parts){const prev=out.at(-1);if(prev&&p.mergeable&&prev.mergeable&&p.threads.length===1&&prev.threads.length===1&&p.threads[0]===prev.threads[0]){const last=prev.cmds.at(-1);prev.cmds.push([last[0],last[1],E.TRIM]);if(p.cmds[0][2]!==E.JUMP)prev.cmds.push([p.cmds[0][0],p.cmds[0][1],E.JUMP]);prev.cmds.push(...p.cmds);prev.name+=' + '+p.name;}else out.push({...p,cmds:p.cmds.slice(),threads:p.threads.slice()});}return out;}
+
+// Decorative paths are clipped against a raster of the intended fill.
+// Radial and spiral are decorative strokes, not solid coverage guarantees.
+export function decorativePaths(a,pattern,spacing){
+ const {labels,W,H,mmpx,ox,oy}=a,center=[ox+W*mmpx/2,oy+H*mmpx/2],r=Math.hypot(W,H)*mmpx/2,paths=[];
+ const inside=p=>{const x=Math.floor((p[0]-ox)/mmpx),y=Math.floor((p[1]-oy)/mmpx);return x>=0&&x<W&&y>=0&&y<H&&labels[y*W+x]===0;};
+ const clip=pts=>{let run=[];for(const p of pts){if(inside(p))run.push(p);else{if(run.length>1)paths.push({kind:'fill',pts:run});run=[];}}if(run.length>1)paths.push({kind:'fill',pts:run});};
+ const step=Math.max(.15,mmpx),gap=Math.max(.7,spacing*3);let total=0;const sample=(n,f)=>{total+=n;if(total>300000)throw Error('decorative-complexity');clip(Array.from({length:n+1},(_,k)=>f(k/n)));};
+ if(pattern==='radial'){const n=Math.min(360,Math.max(12,Math.ceil(2*Math.PI*r/gap)));for(let i=0;i<n;i++){const ang=i*2*Math.PI/n;sample(Math.ceil(r/step),t=>[center[0]+t*r*Math.cos(ang),center[1]+t*r*Math.sin(ang)]);}}
+ if(pattern==='spiral'){const turns=r/gap,n=Math.ceil(Math.PI*r*turns/step);sample(n,t=>[center[0]+r*t*Math.cos(t*turns*2*Math.PI),center[1]+r*t*Math.sin(t*turns*2*Math.PI)]);}
+ if(pattern==='motif'){for(let y=oy;y<oy+H*mmpx;y+=gap*2)for(let x=ox;x<ox+W*mmpx;x+=gap*2){sample(24,t=>[x+gap*.7*Math.cos(t*2*Math.PI),y+gap*.7*Math.sin(t*2*Math.PI)]);}}
+ if(pattern==='gradient'){let y=oy,i=0;while(y<oy+H*mmpx){const yy=y;sample(Math.ceil(W*mmpx/step),t=>[ox+W*mmpx*(i%2?1-t:t),yy]);y+=spacing*(.9+1.2*(y-oy)/(H*mmpx));i++;}}
+ // Reduce oversampling: points are approximately 1.5 mm apart.
+ return paths.map(p=>({kind:p.kind,pts:samplePath(p.pts,1.5)})).filter(p=>p.pts.length>1);
+}

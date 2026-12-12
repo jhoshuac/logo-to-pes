@@ -2,7 +2,7 @@
 export const MACHINE={id:'brother-se625',width:100,height:100};
 export const LIMITS={objects:200,points:100000,commands:300000,pixels:1000000,bytes:24*1024*1024};
 export const clone=x=>JSON.parse(JSON.stringify(x));
-export const MODES=['auto','fill','satin','running','bean'],PATTERNS=['normal','brick','diamond','crosshatch','contour'],UNDERLAYS=['light','normal','heavy'];
+export const MODES=['auto','fill','satin','running','bean'],PATTERNS=['normal','brick','diamond','crosshatch','contour','radial','spiral','motif','gradient'],UNDERLAYS=['light','normal','heavy'];
 const num=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
 const int=(v,a,b)=>Number.isInteger(v)&&num(v,a,b);
 const check=(ok,code)=>{if(!ok)throw Error(code);};

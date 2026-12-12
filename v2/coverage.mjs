@@ -5,7 +5,7 @@ import {outlines} from './geometry.mjs';
 export function coverageMap(project,result,E){
  const n=250,step=100/n,expected=new Int32Array(n*n).fill(-1),actual=new Int32Array(n*n).fill(-1);
  let eligible=0;
- for(const o of project.objects){if(!o.visible||!['shape','mask','bezier'].includes(o.kind)||['running','bean'].includes(o.settings.mode)||(o.kind==='bezier'&&!o.geometry.closed)||o.settings.pattern==='contour'||o.settings.pattern==='crosshatch')continue;
+ for(const o of project.objects){if(!o.visible||!['shape','mask','bezier'].includes(o.kind)||['running','bean'].includes(o.settings.mode)||(o.kind==='bezier'&&!o.geometry.closed)||['contour','crosshatch','radial','spiral','motif','gradient'].includes(o.settings.pattern))continue;
  eligible++;
  if(o.kind==='mask'){const g=o.geometry,a=decodeMask(g),t=o.transform,ang=t.rotation*Math.PI/180,c=Math.cos(ang),s=Math.sin(ang);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=(x+.5)*step-t.x,dy=(y+.5)*step-t.y,u=Math.floor((dx*c+dy*s)/(t.scale*g.mmPerPixel)),v=Math.floor((-dx*s+dy*c)/(t.scale*g.mmPerPixel));if(u>=0&&u<g.w&&v>=0&&v<g.h&&a[v*g.w+u])expected[y*n+x]=o.color;}
