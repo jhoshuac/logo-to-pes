@@ -112,3 +112,8 @@ test('freehand pencil and brush create editable objects',async({page})=>{
  for(const id of ['pencil','brush']){await page.locator('#'+id).click();await page.mouse.move(b.x+b.width*.25,b.y+b.height*.3);await page.mouse.down();await page.mouse.move(b.x+b.width*.5,b.y+b.height*.5,{steps:12});await page.mouse.up();}
  await expect(page.locator('#layers button')).toHaveCount(2);const dl=page.waitForEvent('download');await page.locator('#save').click();const p=JSON.parse(await readFile(await (await dl).path(),'utf8'));expect(p.objects.map(o=>o.kind)).toEqual(['path','mask']);
 });
+
+test('group duplicate and delete preserve entire artwork',async({page})=>{
+ await page.goto('/v2/');for(const id of ['rect','ellipse']){await page.locator('#'+id).click();await page.locator('#createForm button[type=submit]').click();}
+ await page.locator('#selectAll').click();await page.locator('#group').click();await page.locator('#duplicate').click();await expect(page.locator('#layers button')).toHaveCount(4);await page.locator('#remove').click();await expect(page.locator('#layers button')).toHaveCount(2);await page.locator('#undo').click();await expect(page.locator('#layers button')).toHaveCount(4);
+});
