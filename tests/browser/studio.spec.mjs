@@ -15,6 +15,7 @@ test('blank, shape, compile, PES export, out-of-field guard',async({page})=>{
  const pes=await dl;expect(pes.suggestedFilename()).toBe('design.pes');
  const bytes=await readFile(await pes.path());expect(bytes.subarray(0,8).toString()).toBe('#PES0001');
  await page.locator('#x').fill('95');await page.locator('#properties button[type=submit]').click();
+ await expect(page.locator('#x')).toHaveValue('95');
  await expect(page.locator('#export')).toBeDisabled();
  await page.locator('#compile').click();await expect(page.locator('#quality')).toContainText('Export blocked',{timeout:30000});
  await expect(page.locator('#export')).toBeDisabled();
@@ -23,6 +24,7 @@ test('blank, shape, compile, PES export, out-of-field guard',async({page})=>{
 test('project save and reopen; undo, duplicate and Spanish',async({page})=>{
  await page.goto('/v2/');await page.locator('#ellipse').click();await page.locator('#createForm button[type=submit]').click();
  await page.locator('#name').fill('Logo object');await page.locator('#properties button[type=submit]').click();
+ await expect(page.locator('#layers')).toContainText('Logo object');
  await page.locator('#duplicate').click();await expect(page.locator('#layers button')).toHaveCount(2);
  await page.locator('#undo').click();await expect(page.locator('#layers button')).toHaveCount(1);
  const dl=page.waitForEvent('download');await page.locator('#save').click();const project=await dl;const bytes=await readFile(await project.path());
